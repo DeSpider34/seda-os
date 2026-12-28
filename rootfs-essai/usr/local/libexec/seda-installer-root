@@ -1,0 +1,16 @@
+#!/bin/sh
+# Lancé en administrateur par pkexec, sans argument : ouvre l'installateur sur le bureau
+# de la personne qui l'a demandé.
+set -eu
+[ "$(id -u)" = 0 ] || exit 1
+grep -q boot=casper /proc/cmdline || { echo "L'installateur ne marche que depuis la clé" >&2; exit 1; }
+case "${PKEXEC_UID:-}" in ''|*[!0-9]*) exit 1 ;; esac
+export XDG_RUNTIME_DIR="/run/user/$PKEXEC_UID"
+for s in "$XDG_RUNTIME_DIR"/wayland-*; do
+    [ -S "$s" ] || continue
+    export WAYLAND_DISPLAY="${s##*/}"
+    break
+done
+export QT_QPA_PLATFORM=wayland QT_WAYLAND_DISABLE_WINDOWDECORATION=0 HOME=/root LANG=fr_FR.UTF-8 LANGUAGE=fr
+export QT_STYLE_OVERRIDE=Fusion FONTCONFIG_FILE=/etc/calamares/polices.conf
+exec /usr/bin/calamares

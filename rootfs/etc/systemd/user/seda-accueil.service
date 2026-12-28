@@ -1,0 +1,14 @@
+[Unit]
+Description=Fenêtre de bienvenue, à la première ouverture de session
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=!%E/seda/accueil-fait
+
+[Service]
+# Le temps que la barre et le fond d'écran s'installent.
+ExecStartPre=/usr/bin/sleep 2
+ExecStart=/usr/local/bin/seda-apparence accueil
+Restart=no
+
+[Install]
+WantedBy=graphical-session.target

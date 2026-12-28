@@ -1,0 +1,13 @@
+[Unit]
+Description=Mises à jour de Seda OS
+Documentation=man:apt-get(8)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-inhibit --what=shutdown:sleep --who="Seda OS" --why="Mise à jour en cours" /usr/local/libexec/seda-maj
+RuntimeDirectory=seda-maj
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+# Arrêter le service ne coupe jamais apt en plein travail.
+KillMode=process
+TimeoutStartSec=infinity

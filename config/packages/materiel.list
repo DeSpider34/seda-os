@@ -1,0 +1,69 @@
+# Compatibilité matérielle. Ajouter ici un pilote ou un firmware manquant.
+# Firmwares et microcodes
+linux-firmware
+intel-microcode
+amd64-microcode
+wireless-regdb
+fwupd
+# Son et micro. Les portables récents passent par SOF et SoundWire : il leur faut
+# le firmware SOF, les profils UCM et un noyau récent, sans aucune option forcée.
+firmware-sof-signed
+alsa-ucm-conf
+alsa-topology-conf
+alsa-utils
+pipewire-audio
+wireplumber
+rtkit
+gstreamer1.0-pipewire
+# Bluetooth, casques compris
+bluez
+bluez-obexd
+libspa-0.2-bluetooth
+# Graphismes AMD et Intel, décodage vidéo
+mesa-vulkan-drivers
+libgl1-mesa-dri
+va-driver-all
+xwayland
+switcheroo-control
+# NVIDIA : pilote libre « nouveau », fourni par le noyau et Mesa. Le pilote officiel
+# s'installe avec : sudo seda-pilotes
+# Webcams, y compris celles des portables Intel récents
+libspa-0.2-libcamera
+libcamera-ipa
+gstreamer1.0-libcamera
+# Écrans et stations d'accueil Thunderbolt / USB4, luminosité, orientation
+bolt
+brightnessctl
+iio-sensor-proxy
+# Énergie et température
+power-profiles-daemon
+upower
+thermald
+# Empreinte digitale
+fprintd
+libpam-fprintd
+# Clés USB et disques : Windows, macOS, téléphones, partages réseau
+ntfs-3g
+exfatprogs
+btrfs-progs
+udisks2
+gvfs-backends
+gvfs-fuse
+# Imprimantes et scanners sans pilote à installer.
+# cups-browsed est volontairement absent : failles graves en 2024.
+cups
+cups-filters
+ipp-usb
+sane-airscan
+# Clés 4G, manettes
+usb-modeswitch
+modemmanager
+steam-devices
+# Vidéos et musique : tous les formats courants
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-ugly
+gstreamer1.0-libav
+ffmpegthumbnailer
+# « sudo seda-pilotes » : cherche un pilote manquant
+ubuntu-drivers-common

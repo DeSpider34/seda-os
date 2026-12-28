@@ -1,0 +1,137 @@
+# Terminal de Seda OS, pour zsh. Chargé par ~/.zshrc.
+# Pour personnaliser, ajoute tes lignes à la fin de ~/.zshrc.
+[[ -o interactive ]] || return 0
+
+# --- Historique : partagé entre fenêtres, sans doublon.
+# Une commande précédée d'une espace n'est pas enregistrée (mots de passe...).
+HISTFILE=${ZDOTDIR:-$HOME}/.zsh_history
+HISTSIZE=50000
+SAVEHIST=50000
+setopt share_history hist_ignore_all_dups hist_ignore_space hist_reduce_blanks hist_verify
+setopt auto_cd auto_pushd pushd_ignore_dups interactive_comments no_beep extended_glob
+
+# --- Complétion : menu aux flèches, sans tenir compte des majuscules.
+autoload -Uz compinit
+() {
+    local cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh
+    [[ -d $cache ]] || mkdir -p -m 700 -- $cache
+    # Vérification complète une fois par jour, sinon démarrage immédiat.
+    local -a recent=($cache/zcompdump(Nmh-24))
+    if (( $#recent )); then compinit -C -d $cache/zcompdump; else compinit -d $cache/zcompdump; fi
+    zstyle ':completion:*' use-cache on
+    zstyle ':completion:*' cache-path $cache
+}
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}' 'r:|[._-]=* r:|=*'
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{8}%d%f'
+zstyle ':completion:*' list-colors 'di=35' 'ln=36' 'ex=32' 'ma=7'
+
+# --- Touches
+bindkey -e
+bindkey '^[[1;5C' forward-word
+bindkey '^[[1;5D' backward-word
+bindkey '^[[H' beginning-of-line
+bindkey '^[[F' end-of-line
+bindkey '^[OH' beginning-of-line
+bindkey '^[OF' end-of-line
+bindkey '^[[3~' delete-char
+bindkey '^H' backward-kill-word
+# Flèches haut et bas : cherche dans l'historique ce qui commence pareil.
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[OA' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+bindkey '^[OB' down-line-or-beginning-search
+
+# --- Recherche floue : Ctrl+R (historique), Ctrl+T (fichiers), Alt+C (dossiers)
+if (( $+commands[fzf] )); then
+    export FZF_DEFAULT_OPTS="--height=45% --layout=reverse --border=rounded --color=16,fg+:15,bg+:0,hl:5,hl+:5,pointer:5,prompt:5,border:8,info:8 ${FZF_DEFAULT_OPTS-}"
+    if [[ -r /usr/share/doc/fzf/examples/key-bindings.zsh ]]; then
+        source /usr/share/doc/fzf/examples/key-bindings.zsh
+    fi
+fi
+
+# --- « z nom » saute vers un dossier déjà visité
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+
+# --- Commandes plus lisibles, uniquement quand on tape à la main
+if (( $+commands[eza] )); then
+    export EZA_COLORS="${EZA_COLORS-di=1;35:da=90:uu=90:gu=90:sn=36:sb=36:ur=90:uw=90:ux=32:ue=32:gr=90:gw=90:gx=90:tr=90:tw=31:tx=90}"
+    alias ls='eza --group-directories-first'
+    alias ll='eza -l --group-directories-first --git --time-style=long-iso'
+    alias la='ll -a'
+    alias arbre='eza --tree --level=2 --group-directories-first'
+else
+    alias ls='ls --color=auto' ll='ls -lh' la='ls -A'
+fi
+(( $+commands[batcat] )) && alias cat='batcat --style=plain --paging=never --theme=ansi'
+alias grep='grep --color=auto' ip='ip -color=auto' diff='diff --color=auto'
+
+# --- Invite : dossier, branche Git, durée si c'est long, rouge en cas d'erreur
+setopt prompt_subst
+autoload -Uz vcs_info add-zsh-hook
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:git:*' formats ' %F{8}sur%f %F{6}%b%f'
+zstyle ':vcs_info:git:*' actionformats ' %F{8}sur%f %F{6}%b%f %F{3}%a%f'
+zmodload zsh/datetime
+_seda_avant() { _seda_debut=$EPOCHREALTIME }
+_seda_apres() {
+    vcs_info
+    _seda_duree=
+    if [[ -n ${_seda_debut-} ]]; then
+        local -i s=$(( EPOCHREALTIME - _seda_debut ))
+        (( s >= 60 )) && _seda_duree=" %F{8}$(( s / 60 )) min $(( s % 60 )) s%f"
+        (( s >= 3 && s < 60 )) && _seda_duree=" %F{8}$s s%f"
+        unset _seda_debut
+    fi
+    # Titre de la fenêtre : le dossier. « (V) » neutralise un nom piégé.
+    print -n -- "\e]0;${(V)${(%):-%~}}\a"
+}
+add-zsh-hook preexec _seda_avant
+add-zsh-hook precmd _seda_apres
+_seda_hote=
+[[ -n ${SSH_CONNECTION-} ]] && _seda_hote='%F{3}%n@%m%f '
+PROMPT='%(#.%F{1}root %f.)${_seda_hote}%F{5}%B%~%b%f${vcs_info_msg_0_}${_seda_duree}%(?.. %F{1}✘ %?%f)
+%(?.%F{5}.%F{1})❯%f '
+
+# --- Suggestion grisée, tirée de l'historique puis de la complétion
+if [[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
+    ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+    ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
+    ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=80
+    ZSH_AUTOSUGGEST_USE_ASYNC=1
+    source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+fi
+# Tab accepte la suggestion si elle est affichée, sinon complète comme d'habitude.
+_seda_tab() {
+    if [[ -n ${POSTDISPLAY-} && $CURSOR -eq $#BUFFER ]] && (( $+widgets[autosuggest-accept] )); then
+        zle autosuggest-accept
+    else
+        zle expand-or-complete
+    fi
+}
+zle -N _seda_tab
+bindkey '^I' _seda_tab
+bindkey '^[[Z' reverse-menu-complete
+
+# --- Commande en vert si elle existe, en rouge sinon. À charger en dernier.
+if [[ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
+    ZSH_HIGHLIGHT_MAXLENGTH=512
+    source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+    ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=1,bold'
+    for t in command builtin alias function precommand hashed-command suffix-alias global-alias; do
+        ZSH_HIGHLIGHT_STYLES[$t]='fg=2'
+    done
+    unset t
+    ZSH_HIGHLIGHT_STYLES[reserved-word]='fg=5'
+    ZSH_HIGHLIGHT_STYLES[path]='fg=5,underline'
+    ZSH_HIGHLIGHT_STYLES[globbing]='fg=6'
+    ZSH_HIGHLIGHT_STYLES[single-hyphen-option]='fg=4'
+    ZSH_HIGHLIGHT_STYLES[double-hyphen-option]='fg=4'
+    ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=3'
+    ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=3'
+    ZSH_HIGHLIGHT_STYLES[comment]='fg=8'
+fi

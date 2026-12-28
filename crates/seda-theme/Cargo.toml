@@ -1,0 +1,16 @@
+[package]
+name = "seda-theme"
+version = "0.4.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Génère les réglages COSMIC (thème, barre, dock, gestes) de Seda OS"
+publish = false
+
+[dependencies]
+# Révision figée : on ne change de version de COSMIC que volontairement.
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic", rev = "ea55b4848667f4ade977f81b302cf72e6a99e9b4" }
+cosmic-config = { git = "https://github.com/pop-os/libcosmic", rev = "ea55b4848667f4ade977f81b302cf72e6a99e9b4" }
+palette = "0.7"
+
+[lints.rust]
+unsafe_code = "forbid"

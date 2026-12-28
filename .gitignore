@@ -1,0 +1,7 @@
+work/
+out/
+target/
+# La clé de signature vit hors du projet ; ceinture et bretelles.
+*.key
+*.asc
+private-keys-v1.d/

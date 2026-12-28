@@ -1,0 +1,14 @@
+[Unit]
+Description=Rend définitif le retour en arrière choisi au démarrage
+ConditionKernelCommandLine=seda.retour
+# Seulement une fois le système bien démarré.
+After=cosmic-greeter.service systemd-user-sessions.service
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/seda-copies terminer
+
+[Install]
+WantedBy=multi-user.target

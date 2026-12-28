@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Bienvenue
+GenericName=Premiers pas
+Comment=Couleur, disposition et gestes de Seda
+Exec=seda-apparence accueil
+Icon=org.seda.Accueil
+Terminal=false
+Categories=COSMIC;Settings;
+Keywords=accueil;bienvenue;gestes;aide;Seda;
+StartupNotify=true

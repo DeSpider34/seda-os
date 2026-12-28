@@ -1,0 +1,13 @@
+[Unit]
+Description=Prépare le compte de la clé d'essai Seda
+# Ne s'exécute jamais sur un système installé.
+ConditionKernelCommandLine=boot=casper
+Before=cosmic-greeter.service getty.target systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/seda-live-session
+
+[Install]
+WantedBy=multi-user.target

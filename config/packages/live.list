@@ -1,0 +1,8 @@
+# Uniquement utile sur la clé USB
+casper
+# Installateur, retiré du disque à la fin de l'installation
+calamares
+qt6-wayland
+# L'installateur s'en sert pour lire l'image de la clé et la copier
+squashfs-tools
+rsync

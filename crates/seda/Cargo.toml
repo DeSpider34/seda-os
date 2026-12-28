@@ -1,0 +1,19 @@
+[package]
+name = "seda"
+version = "0.4.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Réglages d'apparence de Seda OS : mode, disposition, effets"
+publish = false
+
+[dependencies]
+cosmic-config = { git = "https://github.com/pop-os/libcosmic", rev = "ea55b4848667f4ade977f81b302cf72e6a99e9b4" }
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic", rev = "ea55b4848667f4ade977f81b302cf72e6a99e9b4" }
+seda-theme = { path = "../seda-theme" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"

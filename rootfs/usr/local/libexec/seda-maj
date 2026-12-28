@@ -1,0 +1,36 @@
+#!/bin/bash
+# Installe toutes les mises à jour. Lancé par seda-maj.service, sans argument.
+# Écrit l'avancement dans /run/seda-maj/etat, que lit la fenêtre « Mises à jour ».
+set -uo pipefail
+[ "$(id -u)" = 0 ] || { echo "Lance : systemctl start seda-maj" >&2; exit 1; }
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C.UTF-8
+D=/run/seda-maj
+umask 022
+mkdir -p "$D"
+
+etat() { printf '%s\n' "$*" > "$D/etat.nouveau" && mv -f "$D/etat.nouveau" "$D/etat"; }
+echec() { etat "erreur $1"; exit 1; }
+
+# Une autre opération d'apt est peut-être en cours : on attend jusqu'à dix minutes.
+APT=(apt-get -y -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+
+etat "encours 1 Recherche des mises à jour"
+"${APT[@]}" -q update || echec "Impossible de joindre les serveurs. Vérifie ta connexion."
+
+# Le statut d'apt arrive sur le descripteur 3 : « pmstatus:paquet:pourcentage:texte ».
+"${APT[@]}" -q -o APT::Status-Fd=3 --with-new-pkgs upgrade 3>&1 1>&2 2>&2 |
+    while IFS=: read -r genre paquet pourcent _; do
+        case "$genre:$pourcent" in
+            dlstatus:[0-9]*) etat "encours $(awk -v p="$pourcent" 'BEGIN{printf "%.1f", 2+p*0.43}') Téléchargement" ;;
+            pmstatus:[0-9]*)
+                etat "encours $(awk -v p="$pourcent" 'BEGIN{printf "%.1f", 45+p*0.45}') Installation : ${paquet//[!A-Za-z0-9.+-]/}" ;;
+        esac
+    done
+[ "${PIPESTATUS[0]}" = 0 ] ||
+    echec "L'installation s'est arrêtée. Détails : journalctl -u seda-maj"
+
+if command -v flatpak >/dev/null; then
+    etat "encours 92 Applications Flatpak"
+    flatpak update --system --noninteractive -y || echo "Flatpak : mise à jour incomplète" >&2
+fi
+etat fini

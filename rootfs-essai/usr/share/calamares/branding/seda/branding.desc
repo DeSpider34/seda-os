@@ -1,0 +1,30 @@
+---
+componentName: seda
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1040px,700px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+  productName: Seda OS
+  shortProductName: Seda OS
+  version: "0.4"
+  shortVersion: "0.4"
+  versionedName: Seda OS
+  shortVersionedName: Seda OS
+  bootloaderEntryName: Seda
+  productUrl: https://github.com/DeSpider34/seda-os
+  supportUrl: https://github.com/DeSpider34/seda-os/issues
+images:
+  productIcon: logo.png
+  productLogo: logo.png
+  productWelcome: bienvenue.png
+style:
+  SidebarBackground: "#0F0C18"
+  SidebarText: "#A79FC0"
+  SidebarTextCurrent: "#1C1238"
+  SidebarBackgroundCurrent: "#B79CFF"
+slideshow: show.qml
+slideshowAPI: 2

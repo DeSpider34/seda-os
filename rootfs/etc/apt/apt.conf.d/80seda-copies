@@ -1,0 +1,4 @@
+// Une copie de sécurité avant de remplacer ou de retirer des paquets.
+// Un souci de copie n'empêche jamais une mise à jour de sécurité.
+DPkg::Pre-Install-Pkgs { "/usr/local/sbin/seda-copies avant-apt || true"; };
+DPkg::Tools::Options::/usr/local/sbin/seda-copies::Version "3";

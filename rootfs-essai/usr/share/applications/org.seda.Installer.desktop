@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Installer Seda OS
+GenericName=Installateur
+Comment=Installe Seda OS sur cet ordinateur
+Exec=seda-installer
+Icon=org.seda.Installer
+Terminal=false
+Categories=System;
+Keywords=installer;disque;Seda;

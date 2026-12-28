@@ -1,0 +1,14 @@
+#!/bin/sh
+# Traduit le menu de démarrage en français sans accent (voir grub.d/50-seda.cfg).
+# Seul grub-mkconfig s'en sert.
+case "$1" in
+    "Advanced options for %s") t="Autres options de %s" ;;
+    "%s, with Linux %s") t="%s, noyau %s" ;;
+    "%s, with Linux %s (%s)") t="%s, noyau %s (%s)" ;;
+    "recovery mode") t="mode de secours" ;;
+    "Loading Linux %s ...") t="Chargement de Linux %s..." ;;
+    "Loading initial ramdisk ...") t="Chargement en cours..." ;;
+    "(on %s)") t="(sur %s)" ;;
+    *) t="$1" ;;
+esac
+printf '%s' "$t"

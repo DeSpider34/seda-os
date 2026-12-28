@@ -1,0 +1,39 @@
+# Menu de démarrage de Seda OS
+title-text: ""
+desktop-image: "fond.jpg"
+desktop-image-scale-method: "crop"
+desktop-color: "#0A0812"
+terminal-font: "Figtree Seda Regular Regular 16"
+terminal-left: "10%"
+terminal-top: "10%"
+terminal-width: "80%"
+terminal-height: "80%"
+
++ boot_menu {
+    left = 50%-300
+    top = 40%
+    width = 600
+    height = 44%
+    item_font = "Figtree Seda Medium Regular 20"
+    item_color = "#D9D2EC"
+    selected_item_font = "Figtree Seda Medium Regular 20"
+    selected_item_color = "#1C1238"
+    selected_item_pixmap_style = "choix_*.png"
+    item_height = 44
+    item_padding = 22
+    item_spacing = 8
+    item_icon_space = 0
+    icon_width = 0
+    icon_height = 0
+    scrollbar = false
+}
++ label {
+    id = "__timeout__"
+    left = 50%-300
+    top = 90%
+    width = 600
+    align = "center"
+    font = "Figtree Seda Regular Regular 16"
+    color = "#A79FC0"
+    text = "Lancement dans %d s"
+}

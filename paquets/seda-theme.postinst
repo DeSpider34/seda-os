@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+[ "$1" = configure ] || exit 0
+theme=/usr/share/plymouth/themes/seda/seda.plymouth
+update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth "$theme" 200
+if command -v gtk-update-icon-cache >/dev/null; then
+    for d in /usr/share/icons/Seda*; do gtk-update-icon-cache --quiet --force "$d" || true; done
+fi
+# Refaite une seule fois, à la fin de l'installation.
+dpkg-trigger --no-await update-initramfs 2>/dev/null || true

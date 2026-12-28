@@ -1,0 +1,16 @@
+// Fenêtre « Mises à jour ». Seuls ces deux services, seulement pour les démarrer.
+polkit.addRule(function (action, subject) {
+    if (action.id !== "org.freedesktop.systemd1.manage-units" || action.lookup("verb") !== "start")
+        return polkit.Result.NOT_HANDLED;
+    if (!subject.active || !subject.local)
+        return polkit.Result.NOT_HANDLED;
+    switch (action.lookup("unit")) {
+    case "seda-listes.service": // ne fait que télécharger la liste des paquets
+        return polkit.Result.YES;
+    case "seda-maj.service":
+        // Sans paramètre, et seulement des paquets signés : pas de mot de passe pour un
+        // administrateur devant l'écran, comme les mises à jour d'Ubuntu.
+        return subject.isInGroup("sudo") ? polkit.Result.YES : polkit.Result.AUTH_ADMIN_KEEP;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

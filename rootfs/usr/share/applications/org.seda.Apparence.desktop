@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Apparence
+GenericName=Réglages d'apparence
+Comment=Mode sombre ou clair, disposition de la barre et effets
+Exec=seda-apparence
+Icon=org.seda.Apparence
+Terminal=false
+Categories=COSMIC;Settings;
+Keywords=thème;sombre;clair;barre;dock;fond;couleur;Seda;
+StartupNotify=true

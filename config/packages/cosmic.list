@@ -1,0 +1,29 @@
+# Bureau COSMIC (dépôt System76)
+cosmic-session
+cosmic-greeter
+cosmic-term
+cosmic-edit
+cosmic-store
+cosmic-player
+cosmic-viewer
+cosmic-monitor
+# Bibliothèques des programmes COSMIC modifiés
+libseat1
+libdisplay-info3
+libdav1d7
+# Intégration
+# Ouvre le trousseau de mots de passe en même temps que la session
+libpam-gnome-keyring
+polkitd
+xdg-user-dirs
+xdg-desktop-portal-gtk
+playerctl
+fonts-noto-core
+fonts-jetbrains-mono
+fonts-noto-color-emoji
+# Applis : Flatpak, et Distrobox pour lancer un Fedora avec DNF
+flatpak
+distrobox
+podman
+firefox
+firefox-l10n-fr

@@ -1,0 +1,8 @@
+[Unit]
+Description=Télécharge la liste des paquets pour que « apt install » marche tout de suite
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/apt-get -q update
+Nice=10
+IOSchedulingClass=idle

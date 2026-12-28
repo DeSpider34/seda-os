@@ -1,0 +1,117 @@
+# Écran de démarrage de Seda OS. Même dessin que l'écran de connexion.
+largeur = Window.GetWidth();
+hauteur = Window.GetHeight();
+gauche = Window.GetX();
+haut = Window.GetY();
+
+# Les images sont deux fois plus grandes que la maquette, prévue pour 900 de haut.
+e = Math.Min(hauteur / 900, largeur / 1200) / 2;
+if (e < 0.3) e = 0.3;
+if (e > 1.2) e = 1.2;
+
+Window.SetBackgroundTopColor(0.04, 0.03, 0.07);
+Window.SetBackgroundBottomColor(0.04, 0.03, 0.07);
+
+fun charger(nom) {
+    i = Image(nom);
+    return i.Scale(Math.Int(i.GetWidth() * e), Math.Int(i.GetHeight() * e));
+}
+
+fun poser(image, x, y, z) {
+    s = Sprite(image);
+    s.SetPosition(gauche + Math.Int(x), haut + Math.Int(y), z);
+    return s;
+}
+
+# Fond : couvre tout l'écran sans se déformer.
+f = Image("fond.png");
+k = Math.Max(largeur / f.GetWidth(), hauteur / f.GetHeight());
+f = f.Scale(Math.Int(f.GetWidth() * k + 1), Math.Int(f.GetHeight() * k + 1));
+fond = poser(f, (largeur - f.GetWidth()) / 2, (hauteur - f.GetHeight()) / 2, 0);
+
+avatar_image = charger("avatar.png");
+avatar = poser(avatar_image, (largeur - avatar_image.GetWidth()) / 2, hauteur * 0.44 - avatar_image.GetHeight() / 2, 10);
+
+# Trois billes qui respirent pendant le chargement.
+bille_image = charger("bille.png");
+for (i = 0; i < 3; i++) {
+    billes[i] = poser(bille_image, largeur / 2 + (i - 1) * 44 * e - bille_image.GetWidth() / 2, hauteur * 0.44 + 150 * e, 10);
+}
+
+champ_image = charger("champ.png");
+point_image = charger("point.png");
+invite_image = charger("invite.png");
+champ_x = (largeur - champ_image.GetWidth()) / 2;
+champ_y = hauteur * 0.44 + 230 * e;
+milieu = champ_y + champ_image.GetHeight() / 2;
+champ = poser(champ_image, champ_x, champ_y, 10);
+invite = poser(invite_image, champ_x + 46 * e, milieu - invite_image.GetHeight() / 2, 11);
+erreur_image = charger("erreur.png");
+erreur = poser(erreur_image, (largeur - erreur_image.GetWidth()) / 2, champ_y + 140 * e, 11);
+patience_image = charger("patience.png");
+patience = poser(patience_image, (largeur - patience_image.GetWidth()) / 2, champ_y + 140 * e, 11);
+
+POINTS = 18;
+for (i = 0; i < POINTS; i++) {
+    points[i] = poser(point_image, champ_x + 46 * e + i * 30 * e, milieu - point_image.GetHeight() / 2, 12);
+    points[i].SetOpacity(0);
+}
+
+champ.SetOpacity(0);
+invite.SetOpacity(0);
+erreur.SetOpacity(0);
+patience.SetOpacity(0);
+
+global.saisie = 0;      # la phrase de passe est demandée
+global.essais = 0;      # nombre de demandes, pour signaler une erreur
+global.longueur = 0;
+global.temps = 0;
+
+fun montrer_champ(oui) {
+    champ.SetOpacity(oui);
+    for (i = 0; i < 3; i++) billes[i].SetOpacity(0);
+    if (!oui) {
+        invite.SetOpacity(0);
+        erreur.SetOpacity(0);
+        for (i = 0; i < POINTS; i++) points[i].SetOpacity(0);
+    }
+}
+
+fun demander(texte, nombre) {
+    if (!global.saisie) {
+        global.saisie = 1;
+        global.essais++;
+        patience.SetOpacity(0);
+        montrer_champ(1);
+        erreur.SetOpacity(global.essais > 1);
+    }
+    if (nombre > 0) erreur.SetOpacity(0);
+    invite.SetOpacity(nombre == 0);
+    for (i = 0; i < POINTS; i++) points[i].SetOpacity(i < nombre);
+    global.longueur = nombre;
+}
+Plymouth.SetDisplayPasswordFunction(demander);
+
+fun normal() {
+    # Vient d'être validée : le calcul de la clé prend une à trois secondes.
+    if (global.saisie && global.longueur > 0) patience.SetOpacity(1);
+    global.saisie = 0;
+    global.longueur = 0;
+    montrer_champ(0);
+}
+Plymouth.SetDisplayNormalFunction(normal);
+
+fun animer() {
+    global.temps++;
+    if (!global.saisie) {
+        for (i = 0; i < 3; i++) {
+            billes[i].SetOpacity(0.35 + 0.65 * Math.Abs(Math.Sin(global.temps / 22 - i * 0.7)));
+        }
+    }
+}
+Plymouth.SetRefreshFunction(animer);
+
+fun racine_montee() {
+    patience.SetOpacity(0);
+}
+Plymouth.SetRootMountedFunction(racine_montee);

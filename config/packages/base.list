@@ -1,0 +1,76 @@
+# Noyau et démarrage
+# Noyau « HWE » : Ubuntu le remplace par un plus récent tous les six mois, ce qui
+# apporte les pilotes des machines neuves (son, Wi-Fi, écrans).
+linux-generic-hwe-26.04
+initramfs-tools
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+# Système
+systemd-sysv
+systemd-resolved
+systemd-timesyncd
+dbus-user-session
+libpam-systemd
+sudo-rs
+# Sans ces lignes, l'installateur les retirerait avec ses propres dépendances.
+sudo
+file
+cifs-utils
+sound-theme-freedesktop
+locales
+tzdata
+console-setup
+keyboard-configuration
+ca-certificates
+curl
+gnupg
+less
+nano
+bash-completion
+man-db
+git
+unzip
+zip
+# Terminal : zsh avec suggestions, couleurs et recherche
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+fzf
+zoxide
+eza
+bat
+# Traductions françaises des programmes
+language-pack-fr
+language-pack-gnome-fr
+pciutils
+usbutils
+zstd
+# Réseau
+network-manager
+netplan.io
+wpasupplicant
+# Sécurité
+apparmor
+apparmor-profiles
+apparmor-utils
+ufw
+unattended-upgrades
+needrestart
+cryptsetup
+cryptsetup-initramfs
+# Gestes au pavé tactile
+libinput10
+# Mémoire compressée
+systemd-zram-generator
+# Installation, copies de sécurité et écran de démarrage
+btrfs-progs
+dosfstools
+os-prober
+grub-pc-bin
+plymouth
+# Sans ce moteur de texte, plymouth s'arrête dès l'ouverture de notre écran (bogue connu)
+plymouth-label
+pkexec
+polkitd

@@ -1,0 +1,9 @@
+# Exceptions à l'audit. Chacune doit être justifiée et datée.
+[advisories]
+ignore = [
+    # 27/12/2026 : zbus 5.19 n'arrive que par l'accessibilité de libcosmic, qui
+    # n'est pas encore passée à zbus 6.9. Risque limité : un programme déjà lancé
+    # dans la session peut couper la fenêtre Apparence du lecteur d'écran.
+    # À retirer dès que libcosmic met accesskit à jour.
+    "RUSTSEC-2026-0724",
+]

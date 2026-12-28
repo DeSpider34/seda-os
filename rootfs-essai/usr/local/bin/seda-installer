@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ouvre l'installateur de Seda OS (clé d'essai seulement).
+exec pkexec /usr/local/libexec/seda-installer-root

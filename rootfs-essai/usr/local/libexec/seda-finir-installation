@@ -1,0 +1,44 @@
+#!/bin/sh
+# Lancé par l'installateur, À L'INTÉRIEUR du système qui vient d'être copié sur le disque :
+# retire ce qui ne sert qu'à la clé d'essai et prépare le démarrage.
+set -eu
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+if grep -q boot=casper /proc/cmdline && [ "$(stat -c %d /)" = "$(stat -c %d /proc/1/root/ 2>/dev/null || echo x)" ]; then
+    echo "Refusé : ce script ne doit tourner que sur le disque installé" >&2
+    exit 1
+fi
+
+# Les images de démarrage seront refaites une seule fois, à la fin.
+rm -f /etc/initramfs-tools/scripts/casper-bottom/*
+systemctl disable seda-live-session.service || true
+conf=/etc/initramfs-tools/update-initramfs.conf
+sed -i 's/^update_initramfs=.*/update_initramfs=no/' "$conf"
+# Pas de copie de sécurité d'un système à moitié installé.
+mv /etc/apt/apt.conf.d/80seda-copies /etc/seda-copies.conf
+apt-get -y purge casper calamares squashfs-tools
+# Des restes inutiles ne doivent pas faire échouer toute l'installation.
+apt-get -y autoremove --purge || dpkg --configure -a
+mv /etc/seda-copies.conf /etc/apt/apt.conf.d/80seda-copies
+sed -i 's/^update_initramfs=.*/update_initramfs=yes/' "$conf"
+rm -rf /etc/calamares /usr/share/calamares /etc/casper.conf
+rm -f /etc/systemd/system/casper-md5check.service /etc/systemd/system/seda-live-session.service /usr/local/libexec/seda-live-session \
+    /usr/local/bin/seda-installer /usr/local/libexec/seda-installer-root \
+    /usr/share/applications/org.seda.Installer.desktop /usr/share/polkit-1/actions/org.seda.installer.policy
+
+# TRIM à travers le chiffrement, comme sur Ubuntu : le SSD reste rapide.
+if [ -s /etc/crypttab ]; then
+    awk '/^#/||NF<3{print;next}{print $1, $2, $3, "luks,discard"}' /etc/crypttab > /etc/crypttab.seda
+    cat /etc/crypttab.seda > /etc/crypttab
+    rm /etc/crypttab.seda
+fi
+# Le menu de démarrage choisit le sous-volume : une copie de sécurité doit pouvoir le remplacer.
+awk '$2=="/"&&$3=="btrfs"{sub(/subvol=[^,]*,?/,"",$4); if($4=="")$4="defaults"} {print}' /etc/fstab > /etc/fstab.seda
+cat /etc/fstab.seda > /etc/fstab
+rm /etc/fstab.seda
+
+# Le thème du menu a été préparé avant que /boot ait sa propre partition.
+mkdir -p /boot/grub/themes/seda
+cp /usr/share/seda/grub/* /boot/grub/themes/seda/
+
+systemctl enable seda-retour.service
+rm -f "$0"

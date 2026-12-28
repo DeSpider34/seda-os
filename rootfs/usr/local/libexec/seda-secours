@@ -1,0 +1,27 @@
+#!/bin/sh
+# Lance un programme COSMIC modifié par Seda : seda-secours <programme> [arguments]
+# S'il s'arrête trois fois en une minute, on revient à celui de COSMIC : le bureau et
+# l'écran de connexion s'ouvrent toujours.
+# Pour forcer l'original : touch ~/.config/seda/<programme>-origine
+nom="$1"
+shift
+seda="/usr/local/lib/seda/$nom"
+origine="/usr/bin/$nom"
+choix="${XDG_CONFIG_HOME:-${HOME:-/nonexistent}/.config}/seda"
+
+if [ ! -x "$seda" ] || [ -e "$choix/$nom-origine" ] ||
+    { [ "$nom" = cosmic-comp ] && [ -e "$choix/compositeur-origine" ]; }; then
+    exec "$origine" "$@"
+fi
+
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ]; then
+    trace="$XDG_RUNTIME_DIR/seda-$nom"
+    maintenant="$(date +%s)"
+    recents="$(awk -v t="$maintenant" '$1 ~ /^[0-9]+$/ && t - $1 < 60 && t >= $1' "$trace" 2>/dev/null | tail -n 5)"
+    if [ "$(printf '%s\n' "$recents" | grep -c .)" -ge 3 ]; then
+        echo "Seda : $nom instable, retour à celui de COSMIC" >&2
+        exec "$origine" "$@"
+    fi
+    printf '%s\n%s\n' "$recents" "$maintenant" | grep . > "$trace.$$" && mv -f "$trace.$$" "$trace"
+fi
+exec "$seda" "$@"

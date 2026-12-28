@@ -1,0 +1,2760 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 4b5e82e..220f543 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -142,6 +142,31 @@ dependencies = [
+  "memchr",
+ ]
+ 
++[[package]]
++name = "alacritty_terminal"
++version = "0.26.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bda177466b9524d59f1b12f0dd30b68696788e9992a7e959021c4a0ed96fcf59"
++dependencies = [
++ "base64 0.22.1",
++ "bitflags 2.13.2",
++ "home",
++ "libc",
++ "log",
++ "miow",
++ "parking_lot",
++ "piper",
++ "polling",
++ "regex-automata",
++ "rustix 1.1.6",
++ "rustix-openpty",
++ "serde",
++ "signal-hook",
++ "unicode-width",
++ "vte",
++ "windows-sys 0.59.0",
++]
++
+ [[package]]
+ name = "aliasable"
+ version = "0.1.3"
+@@ -1365,6 +1390,7 @@ dependencies = [
+ name = "cosmic-files"
+ version = "1.12.0"
+ dependencies = [
++ "alacritty_terminal",
+  "anyhow",
+  "atomic_float",
+  "bstr",
+@@ -1377,6 +1403,8 @@ dependencies = [
+  "filetime",
+  "flate2",
+  "fork",
++ "futures-core",
++ "futures-util",
+  "gio",
+  "glib",
+  "glob",
+@@ -2927,6 +2955,15 @@ dependencies = [
+  "digest",
+ ]
+ 
++[[package]]
++name = "home"
++version = "0.5.12"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cc627f471c528ff0c4a49e1d5e60450c8f6461dd6d10ba9dcd3a61d3dff7728d"
++dependencies = [
++ "windows-sys 0.61.2",
++]
++
+ [[package]]
+ name = "hybrid-array"
+ version = "0.4.15"
+@@ -4720,6 +4757,15 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "miow"
++version = "0.6.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "536bfad37a309d62069485248eeaba1e8d9853aaf951caaeaed0585a95346f08"
++dependencies = [
++ "windows-sys 0.61.2",
++]
++
+ [[package]]
+ name = "mod_use"
+ version = "0.2.3"
+@@ -6280,6 +6326,17 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "rustix-openpty"
++version = "0.2.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1de16c7c59892b870a6336f185dc10943517f1327447096bbb7bb32cd85e2393"
++dependencies = [
++ "errno",
++ "libc",
++ "rustix 1.1.6",
++]
++
+ [[package]]
+ name = "rustversion"
+ version = "1.0.23"
+@@ -6510,6 +6567,16 @@ version = "2.0.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+ 
++[[package]]
++name = "signal-hook"
++version = "0.4.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "49f7447afd772ca79ad17ae0a3972a6b0df0cb4b80990fd82707593e9e012a74"
++dependencies = [
++ "libc",
++ "signal-hook-registry",
++]
++
+ [[package]]
+ name = "signal-hook-registry"
+ version = "1.4.8"
+@@ -7563,6 +7630,20 @@ version = "0.9.5"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+ 
++[[package]]
++name = "vte"
++version = "0.15.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a5924018406ce0063cd67f8e008104968b74b563ee1b85dde3ed1f7cb87d3dbd"
++dependencies = [
++ "arrayvec",
++ "bitflags 2.13.2",
++ "cursor-icon",
++ "log",
++ "memchr",
++ "serde",
++]
++
+ [[package]]
+ name = "walkdir"
+ version = "2.5.1"
+diff --git a/Cargo.toml b/Cargo.toml
+index 5e8f5c2..8dc4ecd 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -7,6 +7,10 @@ license = "GPL-3.0-only"
+ rust-version = "1.95"
+ 
+ [dependencies]
++# Seda OS : terminal intégré
++alacritty_terminal = "0.26.0"
++futures-core = "0.3"
++futures-util = "0.3"
+ anyhow = "1"
+ jiff = "0.2"
+ jiff-icu = "0.2"
+diff --git a/i18n/en/cosmic_files.ftl b/i18n/en/cosmic_files.ftl
+index 4400c08..a3612e7 100644
+--- a/i18n/en/cosmic_files.ftl
++++ b/i18n/en/cosmic_files.ftl
+@@ -396,3 +396,20 @@ sort-newest-first = Newest first
+ sort-oldest-first = Oldest first
+ sort-smallest-to-largest = Smallest to largest
+ sort-largest-to-smallest = Largest to smallest
++
++# Seda OS
++seda-recents = Latest files
++seda-all-files = Everything
++seda-more-items = and {$items} more
++seda-selected = {$items} selected
++seda-preview-hint = Pick a file to preview it
++seda-bar = Search, or go to ~/…
++seda-not-found = Nothing at “{$path}”
++seda-gallery = Gallery (Ctrl+3)
++seda-columns = Columns (Ctrl+4)
++seda-terminal = Terminal (F4)
++seda-terminal-cd = Go to the displayed folder
++seda-terminal-close = Close the terminal
++seda-terminal-busy = A program is running in the terminal
++seda-rail-reduce = Icons only
++seda-rail-expand = Show names
+diff --git a/i18n/fr/cosmic_files.ftl b/i18n/fr/cosmic_files.ftl
+index fe06d06..d6e77f0 100644
+--- a/i18n/fr/cosmic_files.ftl
++++ b/i18n/fr/cosmic_files.ftl
+@@ -452,3 +452,20 @@ checksum = Somme de contrôle { $kind }
+ sidebar-label = Libellé de la barre latérale
+ search-application = Chercher par nom d'appli
+ change-sidebar-label = Changer le libellé de la barre latérale
++
++# Seda OS
++seda-recents = Derniers fichiers
++seda-all-files = Tout le dossier
++seda-more-items = et { $items } autres
++seda-selected = { $items } éléments choisis
++seda-preview-hint = Choisis un fichier pour voir son aperçu
++seda-bar = Chercher, ou aller à ~/…
++seda-not-found = Rien à l'adresse « { $path } »
++seda-gallery = Galerie (Ctrl+3)
++seda-columns = Colonnes (Ctrl+4)
++seda-terminal = Terminal (F4)
++seda-terminal-cd = Aller au dossier affiché
++seda-terminal-close = Fermer le terminal
++seda-terminal-busy = Un programme tourne dans le terminal
++seda-rail-reduce = Icônes seules
++seda-rail-expand = Afficher les noms
+diff --git a/res/seda/colonnes.svg b/res/seda/colonnes.svg
+new file mode 100644
+index 0000000..c95f9ed
+--- /dev/null
++++ b/res/seda/colonnes.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><g fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.8"/><path d="M6 2.500v11M10.200 2.500v11"/></g></svg>
+diff --git a/res/seda/galerie.svg b/res/seda/galerie.svg
+new file mode 100644
+index 0000000..dbec489
+--- /dev/null
++++ b/res/seda/galerie.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><g fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><rect x="1.75" y="2.75" width="12.5" height="5.5" rx="1.4"/><path d="M2.500 12h.01M6.200 12h.01M9.800 12h.01M13.500 12h.01" stroke-width="2.400"/></g></svg>
+diff --git a/res/seda/terminal.svg b/res/seda/terminal.svg
+new file mode 100644
+index 0000000..87be27e
+--- /dev/null
++++ b/res/seda/terminal.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><g fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.8"/><path d="M4.500 6l2 2-2 2M8.500 10.200h3"/></g></svg>
+diff --git a/src/app.rs b/src/app.rs
+index 375c1d9..9cd0485 100644
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -77,6 +77,7 @@ use crate::operation::{
+     Controller, Operation, OperationError, OperationErrorType, OperationSelection, ReplaceResult,
+     copy_unique_path,
+ };
++use crate::seda_terminal::{self, Terminal};
+ use crate::spawn_detached::spawn_detached;
+ use crate::tab::{self, HOVER_DURATION, HeadingOptions, SORT_OPTION_FALLBACK, Tab};
+ use crate::trash::{Trash, TrashExt};
+@@ -197,6 +198,9 @@ pub enum Action {
+     ZoomIn,
+     ZoomOut,
+     Recents,
++    SedaVueGalerie,
++    SedaVueColonnes,
++    SedaTerminal,
+ }
+ 
+ impl Action {
+@@ -278,6 +282,9 @@ impl Action {
+             Self::ZoomIn => Message::ZoomIn(entity_opt),
+             Self::ZoomOut => Message::ZoomOut(entity_opt),
+             Self::Recents => Message::Recents,
++            Self::SedaVueGalerie => Message::SedaVue(tab::Vue::Galerie),
++            Self::SedaVueColonnes => Message::SedaVue(tab::Vue::Colonnes),
++            Self::SedaTerminal => Message::SedaBasculerTerminal,
+         }
+     }
+ }
+@@ -333,6 +340,14 @@ impl MenuAction for NavMenuAction {
+ /// Messages that are used specifically by our [`App`].
+ #[derive(Clone, Debug)]
+ pub enum Message {
++    SedaVue(tab::Vue),
++    SedaCartes(Entity, Location, Vec<tab::Carte>),
++    SedaColonnes(Entity, Location, Vec<tab::Colonne>),
++    SedaBarre(String),
++    SedaBarreValider,
++    SedaRail(bool),
++    SedaBasculerTerminal,
++    SedaTerminal(seda_terminal::Message),
+     AddToSidebar(Option<Entity>),
+     AppTheme(AppTheme),
+     CloseToast(widget::ToastId),
+@@ -771,6 +786,9 @@ pub struct App {
+     auto_scroll_speed: Option<i16>,
+     file_dialog_opt: Option<Dialog<Message>>,
+     clipboard_cache: ClipboardCache,
++    seda_barre: Option<String>,
++    seda_terminal: Option<Terminal>,
++    seda_dernier_terminal: u64,
+ }
+ 
+ impl App {
+@@ -1167,7 +1185,10 @@ impl App {
+             window_id,
+         );
+         tab.mode = match self.mode {
+-            Mode::App => tab::Mode::App,
++            Mode::App => {
++                tab.vue = self.config.seda_vue;
++                tab::Mode::App
++            }
+             Mode::Desktop => {
+                 tab.config.view = tab::View::Grid;
+                 tab::Mode::Desktop
+@@ -1492,7 +1513,8 @@ impl App {
+         let icon_sizes = self.config.tab.icon_sizes;
+         let mounter_items = self.mounter_items.clone();
+ 
+-        Task::future(async move {
++        let seda = self.charger_vue(entity, &location);
++        let scan = Task::future(async move {
+             let location2 = location.clone();
+             match tokio::task::spawn_blocking(move || location2.scan(icon_sizes)).await {
+                 Ok((parent_item_opt, mut items)) => {
+@@ -1524,9 +1546,218 @@ impl App {
+                     cosmic::action::none()
+                 }
+             }
++        });
++        Task::batch([scan, seda])
++    }
++
++    /// Seda OS : prépare en arrière-plan les cartes ou les colonnes de l'onglet.
++    fn charger_vue(&self, entity: Entity, location: &Location) -> Task<Message> {
++        let (Mode::App, Location::Path(chemin)) = (&self.mode, location) else {
++            return Task::none();
++        };
++        let (vue, location, chemin) = (self.config.seda_vue, location.clone(), chemin.clone());
++        let (tab, vignettes) = (self.config.tab, self.config.thumb_cfg);
++        if vue == tab::Vue::Classique {
++            return Task::none();
++        }
++        Task::future(async move {
++            let resultat = tokio::task::spawn_blocking(move || {
++                let (maison, tailles) = (home_dir(), tab.icon_sizes);
++                if vue == tab::Vue::Galerie {
++                    let c = tab::charger_cartes(&chemin, &maison, tailles, vignettes);
++                    Message::SedaCartes(entity, location, c)
++                } else {
++                    let c = tab::charger_colonnes(&chemin, &maison, tailles, tab.show_hidden);
++                    Message::SedaColonnes(entity, location, c)
++                }
++            });
++            match resultat.await {
++                Ok(message) => cosmic::action::app(message),
++                Err(err) => {
++                    log::warn!("vue non chargée : {err}");
++                    cosmic::action::none()
++                }
++            }
+         })
+     }
+ 
++    fn changer_vue(&mut self, vue: tab::Vue) -> Task<Message> {
++        if let Some(handler) = &self.config_handler
++            && let Err(err) = handler.set("seda_vue", vue)
++        {
++            log::warn!("vue non enregistrée : {err}");
++        }
++        self.appliquer_vue(vue)
++    }
++
++    /// Change la vue de tous les onglets de cette fenêtre.
++    fn appliquer_vue(&mut self, vue: tab::Vue) -> Task<Message> {
++        self.config.seda_vue = vue;
++        let onglets: Vec<_> = self.tab_model.iter().collect();
++        let mut taches = Vec::new();
++        for entity in onglets {
++            if let Some(tab) = self.tab_model.data_mut::<Tab>(entity)
++                && matches!(tab.mode, tab::Mode::App)
++            {
++                tab.vue = vue;
++                tab.scroll_opt = None;
++                let location = tab.location.clone();
++                taches.push(self.charger_vue(entity, &location));
++            }
++        }
++        Task::batch(taches)
++    }
++
++    /// Va à l'endroit tapé dans la barre, s'il existe.
++    fn aller_a(&mut self, texte: &str) -> Task<Message> {
++        let chemin = Location::expand_tilde(PathBuf::from(texte.trim()));
++        if chemin.exists() {
++            self.seda_barre = None;
++            return self.update(Message::TabMessage(
++                None,
++                tab::Message::Location(Location::Path(chemin)),
++            ));
++        }
++        self.toasts
++            .push(widget::toaster::Toast::new(fl!(
++                "seda-not-found",
++                path = texte
++            )))
++            .map(cosmic::Action::App)
++    }
++
++    fn message_terminal(&mut self, message: seda_terminal::Message) -> Task<Message> {
++        use seda_terminal::Message as T;
++        let Some(terminal) = &mut self.seda_terminal else {
++            return Task::none();
++        };
++        match message {
++            T::Redessiner(_) => {}
++            T::Fin(id) if terminal.est(id) => self.seda_terminal = None,
++            T::Fin(_) => {}
++            T::Fermer => return self.basculer_terminal(),
++            T::Focus => {
++                terminal.actif = true;
++                return task::widget(unfocus());
++            }
++            T::Touche(octets) => terminal.ecrire(octets),
++            T::Coller => {
++                return clipboard::read()
++                    .map(|t| cosmic::action::app(Message::SedaTerminal(T::Colle(t))));
++            }
++            T::Colle(texte) => {
++                if let Some(texte) = texte {
++                    terminal.coller(&texte);
++                }
++            }
++            T::Defiler(lignes) => terminal.defiler(lignes),
++            T::Taille(taille) => terminal.redimensionner(taille),
++            T::AllerAuDossier => {
++                let chemin = self
++                    .tab_model
++                    .active_data::<Tab>()
++                    .and_then(|tab| tab.location.path_opt());
++                if let Some(chemin) = chemin
++                    && !terminal.aller(chemin)
++                {
++                    let texte = fl!("seda-terminal-busy");
++                    return self
++                        .toasts
++                        .push(widget::toaster::Toast::new(texte))
++                        .map(cosmic::Action::App);
++                }
++            }
++        }
++        Task::none()
++    }
++
++    fn basculer_terminal(&mut self) -> Task<Message> {
++        let dossier = seda_terminal::dossier_de_depart(
++            self.tab_model
++                .active_data::<Tab>()
++                .and_then(|tab| tab.location.path_opt()),
++        );
++        if let Some(terminal) = &mut self.seda_terminal {
++            if terminal.visible && terminal.shell_libre() {
++                self.seda_terminal = None;
++            } else {
++                // Un programme tourne : on cache le terminal sans l'interrompre.
++                terminal.visible = !terminal.visible;
++                terminal.actif = terminal.visible;
++            }
++            return task::widget(unfocus());
++        }
++        use futures_util::StreamExt;
++        self.seda_dernier_terminal += 1;
++        match Terminal::ouvrir(self.seda_dernier_terminal, &dossier) {
++            Ok((terminal, flux)) => {
++                self.seda_terminal = Some(terminal);
++                Task::batch([
++                    task::widget(unfocus()),
++                    Task::stream(flux.map(|m| cosmic::action::app(Message::SedaTerminal(m)))),
++                ])
++            }
++            Err(err) => {
++                log::error!("terminal impossible à ouvrir : {err}");
++                Task::none()
++            }
++        }
++    }
++
++    fn est_seda(&self) -> bool {
++        matches!(self.mode, Mode::App)
++    }
++
++    /// Barre latérale réduite à ses icônes. Le nom s'affiche au survol.
++    fn rail(&self) -> Element<'_, cosmic::Action<Message>> {
++        let mut lieux = widget::column::with_capacity(16)
++            .spacing(4)
++            .align_x(Alignment::Center);
++        for entity in self.nav_model.iter() {
++            let Some(icone) = self.nav_model.icon(entity) else {
++                continue;
++            };
++            let nom = self.nav_model.text(entity).unwrap_or_default().to_string();
++            lieux = lieux.push(widget::tooltip(
++                widget::button::custom(icone.clone().size(18))
++                    .padding(11)
++                    .class(if self.nav_model.is_active(entity) {
++                        theme::Button::Standard
++                    } else {
++                        theme::Button::Icon
++                    })
++                    .on_press(cosmic::Action::Cosmic(cosmic::app::Action::NavBar(entity))),
++                widget::text::body(nom),
++                widget::tooltip::Position::Right,
++            ));
++        }
++        widget::container(
++            widget::column::with_capacity(2)
++                .push(widget::scrollable(lieux).height(Length::Fill))
++                .push(Self::bouton_rail(false)),
++        )
++        .padding(6)
++        .height(Length::Fill)
++        .class(theme::Container::custom(widget::nav_bar::nav_bar_style))
++        .into()
++    }
++
++    fn bouton_rail(reduire: bool) -> Element<'static, cosmic::Action<Message>> {
++        let (nom, aide) = if reduire {
++            ("go-previous-symbolic", fl!("seda-rail-reduce"))
++        } else {
++            ("go-next-symbolic", fl!("seda-rail-expand"))
++        };
++        widget::tooltip(
++            widget::button::icon(icon::from_name(nom).size(16))
++                .padding(12)
++                .on_press(cosmic::Action::App(Message::SedaRail(reduire))),
++            widget::text::body(aide),
++            widget::tooltip::Position::Right,
++        )
++        .into()
++    }
++
+     fn rescan_trash(&mut self) -> Task<Message> {
+         let needs_reload: Box<[_]> = self
+             .tab_model
+@@ -2435,6 +2666,9 @@ impl Application for App {
+             auto_scroll_speed: None,
+             file_dialog_opt: None,
+             clipboard_cache: ClipboardCache::Empty,
++            seda_barre: None,
++            seda_terminal: None,
++            seda_dernier_terminal: 0,
+             #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
+             layer_sizes: FxHashMap::default(),
+         };
+@@ -2484,6 +2718,9 @@ impl Application for App {
+         }
+ 
+         let nav_model = self.nav_model()?;
++        if self.est_seda() && self.config.seda_rail && !self.core.is_condensed() {
++            return Some(self.rail());
++        }
+ 
+         let mut nav = cosmic::widget::nav_bar(nav_model, |entity| {
+             cosmic::Action::Cosmic(cosmic::app::Action::NavBar(entity))
+@@ -2515,9 +2752,17 @@ impl Application for App {
+             nav = nav.max_width(280);
+         }
+ 
+-        Some(Element::from(
+-            nav.width(Length::Shrink).height(Length::Fill),
+-        ))
++        let nav = Element::from(nav.width(Length::Shrink).height(Length::Fill));
++        if !self.est_seda() || self.core.is_condensed() {
++            return Some(nav);
++        }
++        Some(
++            widget::column::with_capacity(2)
++                .push(nav)
++                .push(Self::bouton_rail(true))
++                .height(Length::Fill)
++                .into(),
++        )
+     }
+ 
+     fn nav_context_menu(&self) -> Option<Vec<widget::menu::Tree<cosmic::Action<Self::Message>>>> {
+@@ -2910,7 +3155,9 @@ impl Application for App {
+                     self.config = config;
+                     self.config.show_details = show_details;
+                     self.config.tab.military_time = military_time;
+-                    return self.update_config();
++                    // Une autre fenêtre a changé de vue : on suit.
++                    let vue = self.config.seda_vue;
++                    return Task::batch([self.update_config(), self.appliquer_vue(vue)]);
+                 }
+             }
+             Message::Copy(entity_opt) => {
+@@ -4319,7 +4566,9 @@ impl Application for App {
+             Message::SearchActivate => {
+                 let mut tasks = vec![];
+ 
+-                if self.search_get().is_none() {
++                if self.est_seda() && !self.core.is_condensed() {
++                    tasks.push(widget::text_input::focus(self.search_id.clone()));
++                } else if self.search_get().is_none() {
+                     tasks.push(self.search_set_active(Some(String::new())));
+                 } else {
+                     tasks.push(widget::text_input::focus(self.search_id.clone()));
+@@ -4449,6 +4698,16 @@ impl Application for App {
+                 return self.update(Message::TabConfig(config));
+             }
+             Message::TabMessage(entity_opt, tab_message) => {
++                if let Some(terminal) = &mut self.seda_terminal
++                    && matches!(
++                        tab_message,
++                        tab::Message::Click(_)
++                            | tab::Message::RightClick(..)
++                            | tab::Message::Location(_)
++                    )
++                {
++                    terminal.actif = false;
++                }
+                 let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());
+                 // The context menu opens on right-button release, so refresh paste availability now
+                 let right_click = matches!(tab_message, tab::Message::RightClick(..));
+@@ -4707,7 +4966,45 @@ impl Application for App {
+                     }
+                 }
+             }
++            Message::SedaVue(vue) => return self.changer_vue(vue),
++            Message::SedaCartes(entity, location, cartes) => {
++                if let Some(tab) = self.tab_model.data_mut::<Tab>(entity)
++                    && tab.location == location.normalize()
++                {
++                    tab.cartes = cartes;
++                }
++            }
++            Message::SedaColonnes(entity, location, colonnes) => {
++                if let Some(tab) = self.tab_model.data_mut::<Tab>(entity)
++                    && tab.location == location.normalize()
++                {
++                    tab.colonnes = colonnes;
++                }
++            }
++            Message::SedaBarre(texte) => {
++                if tab::est_un_chemin(&texte) {
++                    self.seda_barre = Some(texte);
++                } else {
++                    self.seda_barre = None;
++                    return self.search_set_active((!texte.is_empty()).then_some(texte));
++                }
++            }
++            Message::SedaBarreValider => {
++                if let Some(texte) = self.seda_barre.clone() {
++                    return self.aller_a(&texte);
++                }
++            }
++            Message::SedaRail(rail) => {
++                config_set!(seda_rail, rail);
++            }
++            Message::SedaBasculerTerminal => return self.basculer_terminal(),
++            Message::SedaTerminal(message) => return self.message_terminal(message),
+             Message::TabView(entity_opt, view) => {
++                let seda = if self.est_seda() && self.config.seda_vue != tab::Vue::Classique {
++                    self.changer_vue(tab::Vue::Classique)
++                } else {
++                    Task::none()
++                };
+                 let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());
+                 if let Some(tab) = self.tab_model.data_mut::<Tab>(entity) {
+                     if matches!(tab.mode, tab::Mode::Desktop) {
+@@ -4718,7 +5015,7 @@ impl Application for App {
+                 }
+                 let mut config = self.config.tab;
+                 config.view = view;
+-                return self.update(Message::TabConfig(config));
++                return Task::batch([seda, self.update(Message::TabConfig(config))]);
+             }
+             Message::CutPaths(paths) => {
+                 if let Some(tab) = self.tab_model.active_data_mut::<Tab>() {
+@@ -4763,9 +5060,10 @@ impl Application for App {
+                             for path in &*recently_trashed {
+                                 for item in &items {
+                                     if let ItemMetadata::Trash { ref entry, .. } = item.metadata
+-                                        && &entry.original_path == path {
+-                                            paths.push(entry.clone());
+-                                        }
++                                        && &entry.original_path == path
++                                    {
++                                        paths.push(entry.clone());
++                                    }
+                                 }
+                             }
+                         }
+@@ -6411,8 +6709,69 @@ impl Application for App {
+         )]
+     }
+ 
++    fn header_center(&self) -> Vec<Element<'_, Self::Message>> {
++        if !self.est_seda() || self.core.is_condensed() {
++            return Vec::new();
++        }
++        // Une seule barre pour chercher ou aller quelque part.
++        let texte = self
++            .seda_barre
++            .as_deref()
++            .or_else(|| self.search_get())
++            .unwrap_or_default();
++        let mut barre = widget::text_input::search_input(fl!("seda-bar"), texte)
++            .width(Length::Fixed(380.0))
++            .id(self.search_id.clone())
++            .on_input(Message::SedaBarre)
++            .on_submit(|_| Message::SedaBarreValider);
++        if !texte.is_empty() {
++            barre = barre.on_clear(Message::SedaBarre(String::new()));
++        }
++        vec![barre.into()]
++    }
++
+     fn header_end(&self) -> Vec<Element<'_, Self::Message>> {
+-        let mut elements = Vec::with_capacity(2);
++        let mut elements = Vec::with_capacity(5);
++
++        if self.est_seda() {
++            let vue = self.config.seda_vue;
++            let bouton = |svg: &'static [u8], aide: String, choisi: bool, message| {
++                widget::tooltip(
++                    widget::button::icon(icon::from_svg_bytes(svg).symbolic(true))
++                        .padding(8)
++                        .class(if choisi {
++                            theme::Button::Standard
++                        } else {
++                            theme::Button::Icon
++                        })
++                        .on_press(message),
++                    widget::text::body(aide),
++                    widget::tooltip::Position::Bottom,
++                )
++                .into()
++            };
++            elements.push(bouton(
++                include_bytes!("../res/seda/galerie.svg"),
++                fl!("seda-gallery"),
++                vue == tab::Vue::Galerie,
++                Message::SedaVue(tab::Vue::Galerie),
++            ));
++            elements.push(bouton(
++                include_bytes!("../res/seda/colonnes.svg"),
++                fl!("seda-columns"),
++                vue == tab::Vue::Colonnes,
++                Message::SedaVue(tab::Vue::Colonnes),
++            ));
++            elements.push(bouton(
++                include_bytes!("../res/seda/terminal.svg"),
++                fl!("seda-terminal"),
++                self.seda_terminal.as_ref().is_some_and(|t| t.visible),
++                Message::SedaBasculerTerminal,
++            ));
++            if !self.core.is_condensed() {
++                return elements;
++            }
++        }
+ 
+         if let Some(term) = self.search_get() {
+             if self.core.is_condensed() {
+@@ -6507,6 +6866,13 @@ impl Application for App {
+             //TODO
+         }
+ 
++        if let Some(terminal) = self.seda_terminal.as_ref().filter(|t| t.visible) {
++            tab_column = tab_column.push(
++                widget::container(terminal.vue().map(Message::SedaTerminal))
++                    .padding([0, 12, 12, 12]),
++            );
++        }
++
+         // The toaster is added on top of an empty element to ensure that it does not override context menus
+         tab_column = tab_column.push(widget::toaster(&self.toasts, widget::space::horizontal()));
+ 
+diff --git a/src/config.rs b/src/config.rs
+index 0f6ecba..dd1be70 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
+ use crate::FxOrderMap;
+ use crate::app::App;
+ use crate::location::Location;
+-use crate::tab::{HeadingOptions, View};
++use crate::tab::{HeadingOptions, View, Vue};
+ 
+ pub use crate::context_action::{ContextActionPreset, ContextActionSelection};
+ 
+@@ -211,6 +211,9 @@ pub struct Config {
+     pub show_recents: bool,
+     pub tab: TabConfig,
+     pub type_to_search: TypeToSearch,
++    /// Seda OS : vue des dossiers et barre latérale réduite à ses icônes
++    pub seda_vue: Vue,
++    pub seda_rail: bool,
+ }
+ 
+ impl Config {
+@@ -275,6 +278,8 @@ impl Default for Config {
+             show_recents: true,
+             tab: TabConfig::default(),
+             type_to_search: TypeToSearch::Recursive,
++            seda_vue: Vue::default(),
++            seda_rail: true,
+         }
+     }
+ }
+diff --git a/src/key_bind.rs b/src/key_bind.rs
+index d3ddd59..43d6575 100644
+--- a/src/key_bind.rs
++++ b/src/key_bind.rs
+@@ -57,6 +57,9 @@ pub fn key_binds(mode: &tab::Mode) -> HashMap<KeyBind, Action> {
+ 
+     // App-only keys
+     if matches!(mode, tab::Mode::App) {
++        bind!([Ctrl], Key::Character("3".into()), SedaVueGalerie);
++        bind!([Ctrl], Key::Character("4".into()), SedaVueColonnes);
++        bind!([], Key::Named(Named::F4), SedaTerminal);
+         bind!([Ctrl], Key::Character("d".into()), AddToSidebar);
+         bind!([Ctrl], Key::Named(Named::Enter), OpenInNewTab);
+         bind!([Ctrl], Key::Character(",".into()), Settings);
+diff --git a/src/lib.rs b/src/lib.rs
+index 3de2f1f..10969d4 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -34,6 +34,7 @@ mod mounter;
+ mod mouse_area;
+ pub mod operation;
+ pub mod scan;
++pub mod seda_terminal;
+ mod spawn_detached;
+ pub mod tab;
+ mod thumbnail_cacher;
+diff --git a/src/seda_terminal.rs b/src/seda_terminal.rs
+new file mode 100644
+index 0000000..c861e6c
+--- /dev/null
++++ b/src/seda_terminal.rs
+@@ -0,0 +1,1088 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// Ajout de Seda OS : terminal intégré en bas de la fenêtre Fichiers.
++
++use alacritty_terminal::event::{Event as TermEvent, EventListener, Notify, OnResize, WindowSize};
++use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg, Notifier};
++use alacritty_terminal::grid::{Dimensions, Scroll};
++use alacritty_terminal::sync::FairMutex;
++use alacritty_terminal::term::cell::Flags;
++use alacritty_terminal::term::{Config, Term, TermMode};
++use alacritty_terminal::tty;
++use alacritty_terminal::vte::ansi::{Color as Ansi, CursorShape, NamedColor};
++use cosmic::iced::advanced::text::{LineHeight, Wrapping};
++use cosmic::iced::core::event::Event;
++use cosmic::iced::core::mouse::{self, ScrollDelta};
++use cosmic::iced::core::widget::{Operation, Tree};
++use cosmic::iced::core::{Clipboard, Layout, Rectangle, Shell, SmolStr, Widget, layout, renderer};
++use cosmic::iced::keyboard::key::Named;
++use cosmic::iced::keyboard::{self, Key, Modifiers};
++use cosmic::iced::widget::{rich_text, span};
++use cosmic::iced::{Alignment, Border, Color, Length, Size};
++use cosmic::widget::{self, icon};
++use cosmic::{Element, Renderer, Theme, theme};
++use std::borrow::Cow;
++use std::fs::File;
++use std::io;
++use std::os::fd::AsRawFd;
++use std::path::{Path, PathBuf};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Arc, OnceLock};
++use tokio::sync::mpsc;
++
++use crate::{fl, mouse_area};
++
++pub const HAUTEUR: f32 = 250.0;
++const POLICE: f32 = 13.0;
++const LIGNE: f32 = 18.0;
++/// Largeur d'un caractère JetBrains Mono, par rapport à la taille de police.
++const RAPPORT: f32 = 0.6;
++
++#[derive(Clone, Debug)]
++pub enum Message {
++    /// Le terminal a affiché quelque chose.
++    Redessiner(u64),
++    /// Le shell s'est terminé.
++    Fin(u64),
++    Focus,
++    Touche(Vec<u8>),
++    Coller,
++    Colle(Option<String>),
++    Defiler(i32),
++    Taille(Size),
++    AllerAuDossier,
++    Fermer,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++struct Dimensions_ {
++    colonnes: usize,
++    lignes: usize,
++}
++
++impl Dimensions for Dimensions_ {
++    fn total_lines(&self) -> usize {
++        self.lignes
++    }
++    fn screen_lines(&self) -> usize {
++        self.lignes
++    }
++    fn columns(&self) -> usize {
++        self.colonnes
++    }
++}
++
++impl Dimensions_ {
++    fn pour(taille: Size) -> Self {
++        let combien = |place: f32, pas: f32, min: usize, max: usize| {
++            ((place.max(0.0) / pas) as usize).clamp(min, max)
++        };
++        Self {
++            colonnes: combien(taille.width, POLICE * RAPPORT, 10, 1000),
++            lignes: combien(taille.height, LIGNE, 2, 300),
++        }
++    }
++
++    fn fenetre(self) -> WindowSize {
++        WindowSize {
++            num_lines: self.lignes as u16,
++            num_cols: self.colonnes as u16,
++            cell_width: (POLICE * RAPPORT) as u16,
++            cell_height: LIGNE as u16,
++        }
++    }
++}
++
++/// Transmet les événements du terminal, en regroupant les demandes d'affichage :
++/// un programme bavard ne peut pas engorger l'interface.
++#[derive(Clone)]
++struct Relais {
++    tx: mpsc::UnboundedSender<bool>,
++    en_attente: Arc<AtomicBool>,
++    entree: Arc<OnceLock<EventLoopSender>>,
++}
++
++impl EventListener for Relais {
++    fn send_event(&self, event: TermEvent) {
++        match event {
++            TermEvent::Wakeup | TermEvent::MouseCursorDirty | TermEvent::CursorBlinkingChange => {
++                if !self.en_attente.swap(true, Ordering::AcqRel) {
++                    let _ = self.tx.send(false);
++                }
++            }
++            TermEvent::PtyWrite(texte) => {
++                if let Some(entree) = self.entree.get() {
++                    let _ = entree.send(Msg::Input(Cow::Owned(texte.into_bytes())));
++                }
++            }
++            TermEvent::Exit | TermEvent::ChildExit(_) => {
++                let _ = self.tx.send(true);
++            }
++            // Un programme ne peut ni lire ni remplacer le presse-papiers.
++            _ => {}
++        }
++    }
++}
++
++pub struct Terminal {
++    id: u64,
++    term: Arc<FairMutex<Term<Relais>>>,
++    notifier: Notifier,
++    maitre: File,
++    shell: u32,
++    taille: Dimensions_,
++    pub actif: bool,
++    /// Faux : caché, mais son programme continue.
++    pub visible: bool,
++}
++
++impl Terminal {
++    /// Ouvre un shell dans `dossier`. Renvoie aussi le flux de ses événements.
++    pub fn ouvrir(
++        id: u64,
++        dossier: &Path,
++    ) -> io::Result<(Self, impl futures_core::Stream<Item = Message> + use<>)> {
++        let (tx, rx) = mpsc::unbounded_channel();
++        let relais = Relais {
++            tx,
++            en_attente: Arc::new(AtomicBool::new(false)),
++            entree: Arc::default(),
++        };
++        let taille = Dimensions_ {
++            colonnes: 100,
++            lignes: 11,
++        };
++        let config = Config {
++            scrolling_history: 5000,
++            ..Config::default()
++        };
++        let term = Arc::new(FairMutex::new(Term::new(config, &taille, relais.clone())));
++        let options = tty::Options {
++            working_directory: dossier.is_dir().then(|| dossier.to_path_buf()),
++            env: [("TERM", "xterm-256color"), ("COLORTERM", "truecolor")]
++                .map(|(c, v)| (c.to_string(), v.to_string()))
++                .into(),
++            ..tty::Options::default()
++        };
++        let pty = tty::new(&options, taille.fenetre(), id)?;
++        let maitre = pty.file().try_clone()?;
++        let shell = pty.child().id();
++        let boucle = EventLoop::new(term.clone(), relais.clone(), pty, false, false)?;
++        let notifier = Notifier(boucle.channel());
++        let _ = relais.entree.set(boucle.channel());
++        boucle.spawn();
++        let en_attente = relais.en_attente;
++        let flux = futures_util::stream::unfold(rx, move |mut rx| {
++            let en_attente = en_attente.clone();
++            async move {
++                let fin = rx.recv().await?;
++                if fin {
++                    return Some((Message::Fin(id), rx));
++                }
++                // Une image tous les 8 ms au plus, soit 120 par seconde.
++                tokio::time::sleep(std::time::Duration::from_millis(8)).await;
++                en_attente.store(false, Ordering::Release);
++                Some((Message::Redessiner(id), rx))
++            }
++        });
++        Ok((
++            Self {
++                id,
++                term,
++                notifier,
++                maitre,
++                shell,
++                taille,
++                actif: true,
++                visible: true,
++            },
++            flux,
++        ))
++    }
++
++    pub fn est(&self, id: u64) -> bool {
++        self.id == id
++    }
++
++    pub fn ecrire(&self, octets: Vec<u8>) {
++        self.term.lock().scroll_display(Scroll::Bottom);
++        self.notifier.notify(octets);
++    }
++
++    pub fn coller(&self, texte: &str) {
++        let encadre = self.term.lock().mode().contains(TermMode::BRACKETED_PASTE);
++        self.ecrire(preparer_collage(texte, encadre));
++    }
++
++    pub fn defiler(&self, lignes: i32) {
++        self.term.lock().scroll_display(Scroll::Delta(lignes));
++    }
++
++    pub fn redimensionner(&mut self, taille: Size) {
++        let taille = Dimensions_::pour(taille);
++        if taille != self.taille {
++            self.taille = taille;
++            self.notifier.on_resize(taille.fenetre());
++            self.term.lock().resize(taille);
++        }
++    }
++
++    /// Vrai si le shell attend une commande, donc si rien d'autre ne tourne.
++    pub fn shell_libre(&self) -> bool {
++        // SAFETY : simple lecture sur un descripteur que nous possédons.
++        let groupe = unsafe { libc::tcgetpgrp(self.maitre.as_raw_fd()) };
++        u32::try_from(groupe).is_ok_and(|g| g == self.shell)
++    }
++
++    /// Change de dossier, seulement si aucun programme n'est en cours.
++    pub fn aller(&self, dossier: &Path) -> bool {
++        let Some(commande) = commande_cd(dossier) else {
++            return false;
++        };
++        let libre = self.shell_libre();
++        if libre {
++            self.ecrire(commande);
++        }
++        libre
++    }
++
++    pub fn vue(&self) -> Element<'_, Message> {
++        let theme = theme::active();
++        let palette = Palette::du_theme(&theme);
++        let term = self.term.lock();
++        let mode = *term.mode();
++        let mut lignes = widget::column::with_capacity(self.taille.lignes);
++        for ligne in lire_lignes(&term, &palette, self.actif) {
++            let morceaux: Vec<_> = ligne
++                .into_iter()
++                .map(|m| {
++                    let police = cosmic::iced::Font {
++                        weight: if m.gras {
++                            cosmic::iced::font::Weight::Bold
++                        } else {
++                            cosmic::iced::font::Weight::Normal
++                        },
++                        ..cosmic::font::mono()
++                    };
++                    let mut s = span::<(), _>(m.texte)
++                        .color(m.couleur)
++                        .font(police)
++                        .underline(m.souligne);
++                    if let Some(fond) = m.fond {
++                        s = s.background(fond);
++                    }
++                    s
++                })
++                .collect();
++            lignes = lignes.push(
++                rich_text(morceaux)
++                    .size(POLICE)
++                    .line_height(LineHeight::Absolute(LIGNE.into()))
++                    .wrapping(Wrapping::None)
++                    .height(LIGNE),
++            );
++        }
++        drop(term);
++
++        let bouton = |nom: &'static str, aide: String, message| {
++            widget::tooltip(
++                widget::button::icon(icon::from_name(nom).size(14))
++                    .on_press(message)
++                    .padding(5),
++                widget::text::body(aide),
++                widget::tooltip::Position::Top,
++            )
++        };
++        let titre = widget::row::with_capacity(4)
++            .push(widget::text::caption_heading(fl!("seda-terminal")).width(Length::Fill))
++            .push(bouton(
++                "folder-open-symbolic",
++                fl!("seda-terminal-cd"),
++                Message::AllerAuDossier,
++            ))
++            .push(bouton(
++                "window-close-symbolic",
++                fl!("seda-terminal-close"),
++                Message::Fermer,
++            ))
++            .align_y(Alignment::Center)
++            .padding([2, 8, 0, 14]);
++        let ecran = mouse_area::MouseArea::new(
++            widget::container(lignes)
++                .width(Length::Fill)
++                .height(Length::Fill)
++                .clip(true),
++        )
++        .on_press(|_| Message::Focus)
++        .on_middle_press(|_| Message::Coller)
++        .on_scroll(|delta| defilement(delta).map(Message::Defiler));
++        let ecran = Clavier {
++            contenu: ecran.into(),
++            actif: self.actif,
++            mode,
++        };
++
++        let actif = self.actif;
++        widget::container(
++            widget::column::with_capacity(2).push(titre).push(
++                widget::container(ecran)
++                    .padding([2, 14, 8, 14])
++                    .height(Length::Fill),
++            ),
++        )
++        .height(HAUTEUR)
++        .width(Length::Fill)
++        .style(move |t: &Theme| {
++            let c = t.cosmic();
++            let mut bord = if actif {
++                c.accent_color()
++            } else {
++                c.bg_divider()
++            };
++            if actif {
++                bord.alpha = 0.55;
++            }
++            widget::container::Style {
++                background: Some(palette.fond.into()),
++                text_color: Some(palette.texte),
++                border: Border {
++                    radius: c.radius_s().into(),
++                    width: 1.0,
++                    color: bord.into(),
++                },
++                ..Default::default()
++            }
++        })
++        .into()
++    }
++}
++
++impl Drop for Terminal {
++    fn drop(&mut self) {
++        let _ = self.notifier.0.send(Msg::Shutdown);
++    }
++}
++
++fn defilement(delta: ScrollDelta) -> Option<i32> {
++    let lignes = match delta {
++        ScrollDelta::Lines { y, .. } => y * 3.0,
++        ScrollDelta::Pixels { y, .. } => y / LIGNE,
++    };
++    // Un petit mouvement du pavé tactile compte pour une ligne.
++    let n = if lignes.abs() >= 0.2 {
++        lignes.signum() * lignes.abs().max(1.0)
++    } else {
++        0.0
++    };
++    (n != 0.0).then_some(n as i32)
++}
++
++/// Commande « cd » sûre, quel que soit le nom du dossier.
++/// L'espace au début la garde hors de l'historique.
++fn commande_cd(dossier: &Path) -> Option<Vec<u8>> {
++    let texte = dossier.to_str()?;
++    if texte.chars().any(char::is_control) {
++        return None;
++    }
++    let cite = shlex::try_quote(texte).ok()?;
++    Some(format!(" cd -- {cite}\r").into_bytes())
++}
++
++/// Prépare un texte collé. Les caractères de contrôle sont retirés : un texte
++/// copié sur un site ne peut pas sortir de la zone de collage pour s'exécuter.
++fn preparer_collage(texte: &str, encadre: bool) -> Vec<u8> {
++    let propre: String = texte
++        .replace("\r\n", "\n")
++        .chars()
++        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
++        .collect();
++    if encadre {
++        format!("\x1b[200~{propre}\x1b[201~").into_bytes()
++    } else {
++        propre.replace('\n', "\r").into_bytes()
++    }
++}
++
++/// Octets à envoyer au shell pour une touche.
++fn octets(key: &Key, modifiers: Modifiers, texte: Option<&str>, mode: TermMode) -> Option<Vec<u8>> {
++    // Super est réservée au bureau.
++    if modifiers.logo() {
++        return None;
++    }
++    let (ctrl, alt, maj) = (modifiers.control(), modifiers.alt(), modifiers.shift());
++    // Code des modificateurs, selon la convention de xterm.
++    let m = 1 + u8::from(maj) + 2 * u8::from(alt) + 4 * u8::from(ctrl);
++    let fleche = |c: char| {
++        if m > 1 {
++            format!("\x1b[1;{m}{c}")
++        } else if mode.contains(TermMode::APP_CURSOR) {
++            format!("\x1bO{c}")
++        } else {
++            format!("\x1b[{c}")
++        }
++    };
++    let tilde = |n: u8| {
++        if m > 1 {
++            format!("\x1b[{n};{m}~")
++        } else {
++            format!("\x1b[{n}~")
++        }
++    };
++    let avec_alt = |s: &str| {
++        if alt {
++            format!("\x1b{s}")
++        } else {
++            s.to_string()
++        }
++    };
++    let sortie = match key {
++        Key::Named(n) => match n {
++            Named::Enter => avec_alt("\r"),
++            Named::Backspace => avec_alt(if ctrl { "\x08" } else { "\x7f" }),
++            Named::Tab if maj => "\x1b[Z".into(),
++            Named::Tab if ctrl => return None,
++            Named::Tab => "\t".into(),
++            Named::Escape => "\x1b".into(),
++            Named::ArrowUp => fleche('A'),
++            Named::ArrowDown => fleche('B'),
++            Named::ArrowRight => fleche('C'),
++            Named::ArrowLeft => fleche('D'),
++            Named::Home => fleche('H'),
++            Named::End => fleche('F'),
++            Named::Insert => tilde(2),
++            Named::Delete => tilde(3),
++            Named::PageUp => tilde(5),
++            Named::PageDown => tilde(6),
++            Named::F1 => "\x1bOP".into(),
++            Named::F2 => "\x1bOQ".into(),
++            Named::F3 => "\x1bOR".into(),
++            // F4 ferme ce panneau.
++            Named::F5 => tilde(15),
++            Named::F6 => tilde(17),
++            Named::F7 => tilde(18),
++            Named::F8 => tilde(19),
++            Named::F9 => tilde(20),
++            Named::F10 => tilde(21),
++            Named::F11 => tilde(23),
++            Named::F12 => tilde(24),
++            _ => return None,
++        },
++        // AltGr produit un vrai caractère : il passe avant Ctrl+Alt.
++        Key::Character(_)
++            if texte.is_some_and(|t| !t.is_empty() && !t.chars().any(char::is_control))
++                && ctrl == alt =>
++        {
++            texte?.to_string()
++        }
++        Key::Character(c) if ctrl => {
++            let c = c.chars().next()?.to_ascii_lowercase();
++            let code = match c {
++                ' ' | '@' => 0,
++                'a'..='z' => c as u8 - b'a' + 1,
++                '[' => 27,
++                '\\' => 28,
++                ']' => 29,
++                '^' | '6' => 30,
++                '_' | '-' | '/' => 31,
++                _ => return None,
++            };
++            avec_alt(char::from(code).encode_utf8(&mut [0; 4]))
++        }
++        Key::Character(c) => avec_alt(
++            texte
++                .filter(|t| !t.chars().any(char::is_control))
++                .unwrap_or(c),
++        ),
++        Key::Unidentified => return None,
++    };
++    Some(sortie.into_bytes())
++}
++
++/// Couleurs du terminal, prises dans le thème en cours.
++#[derive(Clone, Copy)]
++struct Palette {
++    fond: Color,
++    texte: Color,
++    discret: Color,
++    seize: [Color; 16],
++}
++
++fn meler(a: Color, b: Color, part: f32) -> Color {
++    let m = |x: f32, y: f32| x + (y - x) * part;
++    Color::from_rgb(m(a.r, b.r), m(a.g, b.g), m(a.b, b.b))
++}
++
++impl Palette {
++    fn du_theme(theme: &Theme) -> Self {
++        let c = theme.cosmic();
++        let opaque = |c: Color| Color { a: 1.0, ..c };
++        let accent = opaque(c.accent_color().into());
++        // Un terminal reste sombre, même en mode clair.
++        let base = opaque(c.bg_color().into());
++        let fond = if c.is_dark {
++            meler(base, Color::BLACK, 0.25)
++        } else {
++            meler(accent, Color::from_rgb8(16, 14, 24), 0.84)
++        };
++        let accent = if c.is_dark {
++            accent
++        } else {
++            meler(accent, Color::WHITE, 0.55)
++        };
++        let texte = meler(accent, Color::WHITE, 0.82);
++        let discret = meler(texte, fond, 0.42);
++        let normal = [
++            meler(fond, accent, 0.20),
++            Color::from_rgb8(0xF2, 0x77, 0x8F),
++            Color::from_rgb8(0x7F, 0xD6, 0xA8),
++            Color::from_rgb8(0xF0, 0xC6, 0x74),
++            meler(accent, Color::from_rgb8(0x8F, 0xA8, 0xFF), 0.45),
++            accent,
++            meler(accent, Color::from_rgb8(0x7F, 0xD3, 0xE6), 0.60),
++            meler(texte, discret, 0.18),
++        ];
++        let mut seize = [Color::WHITE; 16];
++        for (i, c) in normal.into_iter().enumerate() {
++            seize[i] = c;
++            seize[i + 8] = meler(c, Color::WHITE, 0.35);
++        }
++        seize[8] = discret;
++        Self {
++            fond,
++            texte,
++            discret,
++            seize,
++        }
++    }
++
++    fn indice(&self, i: u8) -> Color {
++        match i {
++            0..=15 => self.seize[usize::from(i)],
++            16..=231 => {
++                let i = i - 16;
++                let v = |n: u8| if n == 0 { 0 } else { 55 + 40 * n };
++                Color::from_rgb8(v(i / 36), v(i / 6 % 6), v(i % 6))
++            }
++            232..=255 => {
++                let g = 8 + 10 * (i - 232);
++                Color::from_rgb8(g, g, g)
++            }
++        }
++    }
++
++    fn couleur(&self, c: Ansi, flags: Flags) -> Color {
++        let couleur = match c {
++            Ansi::Spec(rgb) => Color::from_rgb8(rgb.r, rgb.g, rgb.b),
++            Ansi::Indexed(i) => self.indice(i),
++            Ansi::Named(NamedColor::Background) => self.fond,
++            Ansi::Named(NamedColor::Cursor) => self.seize[5],
++            Ansi::Named(NamedColor::DimForeground) => self.discret,
++            Ansi::Named(n) if (n as usize) < 16 => self.seize[n as usize],
++            Ansi::Named(n)
++                if (NamedColor::DimBlack as usize..=NamedColor::DimWhite as usize)
++                    .contains(&(n as usize)) =>
++            {
++                meler(
++                    self.seize[n as usize - NamedColor::DimBlack as usize],
++                    self.fond,
++                    0.35,
++                )
++            }
++            Ansi::Named(_) => self.texte,
++        };
++        if flags.contains(Flags::DIM) {
++            meler(couleur, self.fond, 0.35)
++        } else {
++            couleur
++        }
++    }
++}
++
++/// Suite de caractères de même style.
++#[derive(Clone, Debug, PartialEq)]
++struct Morceau {
++    texte: String,
++    couleur: Color,
++    fond: Option<Color>,
++    gras: bool,
++    souligne: bool,
++}
++
++fn lire_lignes<T: EventListener>(
++    term: &Term<T>,
++    palette: &Palette,
++    actif: bool,
++) -> Vec<Vec<Morceau>> {
++    let contenu = term.renderable_content();
++    let curseur = contenu.cursor;
++    let mut lignes: Vec<Vec<Morceau>> = vec![Vec::new(); term.screen_lines()];
++    for cellule in contenu.display_iter {
++        let Ok(n) = usize::try_from(cellule.point.line.0 + contenu.display_offset as i32) else {
++            continue;
++        };
++        let Some(ligne) = lignes.get_mut(n) else {
++            continue;
++        };
++        let f = cellule.flags;
++        if f.contains(Flags::WIDE_CHAR_SPACER) || f.contains(Flags::LEADING_WIDE_CHAR_SPACER) {
++            continue;
++        }
++        let mut couleur = palette.couleur(cellule.fg, f);
++        let mut fond = palette.couleur(cellule.bg, Flags::empty());
++        let sur_curseur = curseur.shape != CursorShape::Hidden && cellule.point == curseur.point;
++        if f.contains(Flags::INVERSE) != (sur_curseur && actif) {
++            std::mem::swap(&mut couleur, &mut fond);
++        }
++        if f.contains(Flags::HIDDEN) {
++            couleur = fond;
++        }
++        let morceau = Morceau {
++            texte: String::new(),
++            couleur,
++            fond: (fond != palette.fond).then_some(fond),
++            gras: f.contains(Flags::BOLD),
++            souligne: f.intersects(Flags::ALL_UNDERLINES) || (sur_curseur && !actif),
++        };
++        let memes = |m: &Morceau| {
++            m.couleur == morceau.couleur
++                && m.fond == morceau.fond
++                && m.gras == morceau.gras
++                && m.souligne == morceau.souligne
++        };
++        if !ligne.last().is_some_and(memes) {
++            ligne.push(morceau);
++        }
++        if let Some(m) = ligne.last_mut() {
++            m.texte.push(if cellule.c.is_control() {
++                ' '
++            } else {
++                cellule.c
++            });
++            m.texte.extend(cellule.zerowidth().into_iter().flatten());
++        }
++    }
++    lignes
++}
++
++/// Garde pour le terminal les touches qui lui sont destinées. Sans lui, Tab
++/// changerait de bouton et Suppr effacerait des fichiers.
++struct Clavier<'a> {
++    contenu: Element<'a, Message>,
++    actif: bool,
++    mode: TermMode,
++}
++
++impl Widget<Message, Theme, Renderer> for Clavier<'_> {
++    fn children(&self) -> Vec<Tree> {
++        vec![Tree::new(&self.contenu)]
++    }
++
++    fn diff(&mut self, tree: &mut Tree) {
++        tree.diff_children(std::slice::from_mut(&mut self.contenu));
++    }
++
++    fn size(&self) -> Size<Length> {
++        self.contenu.as_widget().size()
++    }
++
++    fn layout(
++        &mut self,
++        tree: &mut Tree,
++        renderer: &Renderer,
++        limits: &layout::Limits,
++    ) -> layout::Node {
++        self.contenu
++            .as_widget_mut()
++            .layout(&mut tree.children[0], renderer, limits)
++    }
++
++    fn operate(
++        &mut self,
++        tree: &mut Tree,
++        layout: Layout<'_>,
++        renderer: &Renderer,
++        op: &mut dyn Operation,
++    ) {
++        self.contenu
++            .as_widget_mut()
++            .operate(&mut tree.children[0], layout, renderer, op);
++    }
++
++    fn update(
++        &mut self,
++        tree: &mut Tree,
++        event: &Event,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        renderer: &Renderer,
++        clipboard: &mut dyn Clipboard,
++        shell: &mut Shell<'_, Message>,
++        viewport: &Rectangle,
++    ) {
++        if self.actif
++            && !shell.is_event_captured()
++            && let Event::Keyboard(keyboard::Event::KeyPressed {
++                key,
++                modifiers,
++                text,
++                ..
++            }) = event
++            && let Some(message) = message_touche(key, *modifiers, text.as_ref(), self.mode)
++        {
++            shell.publish(message);
++            shell.capture_event();
++            return;
++        }
++        // Prévient quand la place disponible change.
++        if matches!(
++            event,
++            Event::Window(cosmic::iced::window::Event::RedrawRequested(_))
++        ) {
++            let etat = layout.bounds().size();
++            shell.publish_si_nouveau(tree, etat);
++        }
++        self.contenu.as_widget_mut().update(
++            &mut tree.children[0],
++            event,
++            layout,
++            cursor,
++            renderer,
++            clipboard,
++            shell,
++            viewport,
++        );
++    }
++
++    fn mouse_interaction(
++        &self,
++        _tree: &Tree,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        _viewport: &Rectangle,
++        _renderer: &Renderer,
++    ) -> mouse::Interaction {
++        if cursor.is_over(layout.bounds()) {
++            mouse::Interaction::Text
++        } else {
++            mouse::Interaction::default()
++        }
++    }
++
++    fn draw(
++        &self,
++        tree: &Tree,
++        renderer: &mut Renderer,
++        theme: &Theme,
++        style: &renderer::Style,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        viewport: &Rectangle,
++    ) {
++        self.contenu.as_widget().draw(
++            &tree.children[0],
++            renderer,
++            theme,
++            style,
++            layout,
++            cursor,
++            viewport,
++        );
++    }
++
++    fn tag(&self) -> cosmic::iced::core::widget::tree::Tag {
++        cosmic::iced::core::widget::tree::Tag::of::<Size>()
++    }
++
++    fn state(&self) -> cosmic::iced::core::widget::tree::State {
++        cosmic::iced::core::widget::tree::State::new(Size::ZERO)
++    }
++}
++
++/// Publie la taille une seule fois par changement.
++trait SiNouveau {
++    fn publish_si_nouveau(&mut self, tree: &mut Tree, taille: Size);
++}
++
++impl SiNouveau for Shell<'_, Message> {
++    fn publish_si_nouveau(&mut self, tree: &mut Tree, taille: Size) {
++        let connue = tree.state.downcast_mut::<Size>();
++        if *connue != taille {
++            *connue = taille;
++            self.publish(Message::Taille(taille));
++        }
++    }
++}
++
++impl<'a> From<Clavier<'a>> for Element<'a, Message> {
++    fn from(c: Clavier<'a>) -> Self {
++        Element::new(c)
++    }
++}
++
++fn message_touche(
++    key: &Key,
++    modifiers: Modifiers,
++    texte: Option<&SmolStr>,
++    mode: TermMode,
++) -> Option<Message> {
++    if modifiers.control()
++        && modifiers.shift()
++        && matches!(key, Key::Character(c) if c.eq_ignore_ascii_case("v"))
++    {
++        return Some(Message::Coller);
++    }
++    if modifiers.shift() {
++        match key {
++            Key::Named(Named::PageUp) => return Some(Message::Defiler(10)),
++            Key::Named(Named::PageDown) => return Some(Message::Defiler(-10)),
++            Key::Named(Named::Insert) => return Some(Message::Coller),
++            _ => {}
++        }
++    }
++    octets(key, modifiers, texte.map(SmolStr::as_str), mode).map(Message::Touche)
++}
++
++/// Dossier où ouvrir le terminal pour cet emplacement.
++pub fn dossier_de_depart(chemin: Option<&PathBuf>) -> PathBuf {
++    chemin
++        .filter(|p| p.is_dir())
++        .cloned()
++        .unwrap_or_else(crate::home_dir)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use futures_util::StreamExt;
++    use std::time::{Duration, Instant};
++
++    fn touche(c: &str, m: Modifiers) -> Option<Vec<u8>> {
++        octets(
++            &Key::Character(c.into()),
++            m,
++            (!m.control()).then_some(c),
++            TermMode::empty(),
++        )
++    }
++
++    #[test]
++    fn lettres_et_controles() {
++        assert_eq!(touche("a", Modifiers::empty()).unwrap(), b"a");
++        assert_eq!(touche("é", Modifiers::empty()).unwrap(), "é".as_bytes());
++        assert_eq!(touche("c", Modifiers::CTRL).unwrap(), [3]);
++        assert_eq!(
++            touche("D", Modifiers::CTRL | Modifiers::SHIFT).unwrap(),
++            [4]
++        );
++        assert_eq!(touche("b", Modifiers::ALT).unwrap(), b"\x1bb");
++        assert_eq!(touche("e", Modifiers::LOGO), None);
++    }
++
++    #[test]
++    fn altgr_donne_le_caractere() {
++        let m = Modifiers::CTRL | Modifiers::ALT;
++        let o = octets(&Key::Character("@".into()), m, Some("@"), TermMode::empty());
++        assert_eq!(o.unwrap(), b"@");
++    }
++
++    #[test]
++    fn touches_speciales() {
++        let o = |n, m, mode| octets(&Key::Named(n), m, None, mode);
++        let rien = Modifiers::empty();
++        assert_eq!(o(Named::Enter, rien, TermMode::empty()).unwrap(), b"\r");
++        assert_eq!(o(Named::Tab, rien, TermMode::empty()).unwrap(), b"\t");
++        assert_eq!(
++            o(Named::Tab, Modifiers::SHIFT, TermMode::empty()).unwrap(),
++            b"\x1b[Z"
++        );
++        assert_eq!(
++            o(Named::ArrowUp, rien, TermMode::empty()).unwrap(),
++            b"\x1b[A"
++        );
++        assert_eq!(
++            o(Named::ArrowUp, rien, TermMode::APP_CURSOR).unwrap(),
++            b"\x1bOA"
++        );
++        assert_eq!(
++            o(Named::ArrowRight, Modifiers::CTRL, TermMode::empty()).unwrap(),
++            b"\x1b[1;5C"
++        );
++        assert_eq!(
++            o(Named::Delete, rien, TermMode::empty()).unwrap(),
++            b"\x1b[3~"
++        );
++        assert_eq!(
++            o(Named::F4, rien, TermMode::empty()),
++            None,
++            "F4 ferme le panneau"
++        );
++    }
++
++    #[test]
++    fn collage_sans_piege() {
++        let piege = "ls\x1b[201~\nrm -rf /\x07";
++        let encadre = preparer_collage(piege, true);
++        let t = String::from_utf8(encadre).unwrap();
++        assert_eq!(t.matches('\x1b').count(), 2, "seulement nos deux marqueurs");
++        assert!(t.ends_with("\x1b[201~"));
++        assert_eq!(preparer_collage("a\r\nb", false), b"a\rb");
++    }
++
++    #[test]
++    fn cd_avec_un_nom_hostile() {
++        let c = |p: &str| commande_cd(Path::new(p)).map(|v| String::from_utf8(v).unwrap());
++        assert_eq!(c("/home/moi").unwrap(), " cd -- /home/moi\r");
++        for nom in [
++            "/tmp/a b",
++            "/tmp/$(id)",
++            "/tmp/`x`",
++            "/tmp/;reboot",
++            "/tmp/l'été",
++            "/tmp/-rf",
++        ] {
++            let commande = c(nom).unwrap();
++            let mots = shlex::split(commande.trim_end_matches('\r')).unwrap();
++            assert_eq!(mots, ["cd", "--", nom], "{commande}");
++        }
++        assert_eq!(c("/tmp/a\nreboot"), None);
++        assert_eq!(c("/tmp/\x1b[A"), None);
++    }
++
++    #[test]
++    fn tailles_bornees() {
++        let d = |l, h| Dimensions_::pour(Size::new(l, h));
++        assert_eq!(
++            d(0.0, 0.0),
++            Dimensions_ {
++                colonnes: 10,
++                lignes: 2
++            }
++        );
++        assert_eq!(
++            d(f32::INFINITY, f32::INFINITY),
++            Dimensions_ {
++                colonnes: 1000,
++                lignes: 300
++            }
++        );
++        assert_eq!(
++            d(780.0, 180.0),
++            Dimensions_ {
++                colonnes: 100,
++                lignes: 10
++            }
++        );
++        assert_eq!(
++            d(f32::NAN, -5.0),
++            Dimensions_ {
++                colonnes: 10,
++                lignes: 2
++            }
++        );
++    }
++
++    #[test]
++    fn defilement_doux() {
++        assert_eq!(defilement(ScrollDelta::Pixels { x: 0.0, y: 5.0 }), Some(1));
++        assert_eq!(
++            defilement(ScrollDelta::Pixels { x: 0.0, y: -90.0 }),
++            Some(-5)
++        );
++        assert_eq!(defilement(ScrollDelta::Pixels { x: 0.0, y: 0.5 }), None);
++        assert_eq!(defilement(ScrollDelta::Lines { x: 0.0, y: 1.0 }), Some(3));
++    }
++
++    fn texte(t: &Terminal) -> String {
++        let p = Palette::du_theme(&Theme::dark());
++        lire_lignes(&t.term.lock(), &p, false)
++            .iter()
++            .map(|l| l.iter().map(|m| m.texte.as_str()).collect::<String>() + "\n")
++            .collect()
++    }
++
++    /// Un vrai shell : écriture, couleurs, changement de dossier, fermeture.
++    #[tokio::test]
++    async fn shell_de_bout_en_bout() {
++        let dossier = tempfile::tempdir().unwrap();
++        let cible = dossier.path().join("été d'un $(id)");
++        std::fs::create_dir(&cible).unwrap();
++        let (t, flux) = Terminal::ouvrir(7, dossier.path()).unwrap();
++        let mut flux = Box::pin(flux);
++        let attendre = async |flux: &mut std::pin::Pin<Box<_>>, motif: &str| {
++            let debut = Instant::now();
++            while !texte(&t).contains(motif) {
++                assert!(
++                    debut.elapsed() < Duration::from_secs(20),
++                    "« {motif} » absent :\n{}",
++                    texte(&t)
++                );
++                let _ = tokio::time::timeout(
++                    Duration::from_millis(200),
++                    futures_util::StreamExt::next(flux),
++                )
++                .await;
++            }
++        };
++        tokio::time::sleep(Duration::from_millis(500)).await;
++        t.ecrire(b"printf '\\033[31mrouge\\033[0m %s\\n' $((40+2))\r".to_vec());
++        attendre(&mut flux, "rouge 42").await;
++        let p = Palette::du_theme(&Theme::dark());
++        let rouge = lire_lignes(&t.term.lock(), &p, true)
++            .into_iter()
++            .flatten()
++            .any(|m| m.texte.trim() == "rouge" && m.couleur == p.seize[1]);
++        assert!(rouge, "la couleur est gardée");
++
++        let debut = Instant::now();
++        while !t.aller(&cible) {
++            assert!(
++                debut.elapsed() < Duration::from_secs(10),
++                "shell jamais libre"
++            );
++            tokio::time::sleep(Duration::from_millis(50)).await;
++        }
++        t.ecrire(b"basename \"$PWD\" | tr a-z A-Z\r".to_vec());
++        attendre(&mut flux, "D'UN $(ID)").await;
++
++        t.ecrire(b"sleep 30\r".to_vec());
++        tokio::time::sleep(Duration::from_millis(700)).await;
++        assert!(
++            !t.aller(dossier.path()),
++            "rien n'est tapé dans un programme en cours"
++        );
++        t.ecrire(vec![3]);
++        tokio::time::sleep(Duration::from_millis(300)).await;
++        t.ecrire(b"exit\r".to_vec());
++        let fin = tokio::time::timeout(Duration::from_secs(10), async {
++            while let Some(m) = flux.next().await {
++                if matches!(m, Message::Fin(7)) {
++                    return true;
++                }
++            }
++            false
++        });
++        assert!(fin.await.unwrap());
++    }
++
++    /// Un programme qui affiche des millions de lignes ne doit pas engorger la file.
++    #[tokio::test]
++    async fn programme_tres_bavard() {
++        let (t, flux) = Terminal::ouvrir(8, Path::new("/")).unwrap();
++        let mut flux = Box::pin(flux);
++        t.ecrire(b"seq 1 200000; echo FI''NI\r".to_vec());
++        let debut = Instant::now();
++        let mut images = 0;
++        while !texte(&t).contains("FINI") {
++            assert!(debut.elapsed() < Duration::from_secs(40), "trop lent");
++            if tokio::time::timeout(Duration::from_millis(100), flux.next())
++                .await
++                .is_ok()
++            {
++                images += 1;
++            }
++        }
++        assert!(
++            images as u128 <= debut.elapsed().as_millis() / 8 + 5,
++            "{images} images"
++        );
++    }
++}
+diff --git a/src/seda_vues.rs b/src/seda_vues.rs
+new file mode 100644
+index 0000000..fa1c596
+--- /dev/null
++++ b/src/seda_vues.rs
+@@ -0,0 +1,711 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// Ajout de Seda OS : vues « Galerie » et « Colonnes ».
++
++use super::*;
++use crate::item::FsKind;
++use cosmic::iced::widget::image::FilterMethod;
++
++/// Façon d'afficher un dossier.
++#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
++pub enum Vue {
++    /// Derniers fichiers en grand, puis tout le dossier
++    #[default]
++    Galerie,
++    /// Un dossier par colonne, avec un aperçu
++    Colonnes,
++    /// Grille ou liste d'origine
++    Classique,
++}
++
++/// Fichier récent, montré en grand en haut de la galerie.
++#[derive(Clone, Debug)]
++pub struct Carte {
++    pub item: Item,
++    pub vignette: ItemThumbnail,
++}
++
++/// Dossier parent, montré à gauche dans la vue en colonnes.
++#[derive(Clone, Debug)]
++pub struct Colonne {
++    pub chemin: PathBuf,
++    pub items: Vec<Item>,
++}
++
++pub const HAUTEUR_LIGNE: f32 = 34.0;
++const LARGEUR_COLONNE: f32 = 236.0;
++const LARGEUR_APERCU: f32 = 300.0;
++const LARGEUR_CARTE_MIN: f32 = 190.0;
++const MAX_CARTES: usize = 5;
++/// Un dossier parent peut contenir des milliers d'éléments : on en montre assez
++/// pour s'orienter sans ralentir l'affichage.
++const MAX_LIGNES_PARENT: usize = 300;
++/// Après l'ouverture d'un dossier au simple clic, un second clic trop rapide
++/// tomberait sur un élément au hasard de la nouvelle colonne.
++const DELAI_ANTI_REBOND: Duration = Duration::from_millis(400);
++
++/// Nombre de cartes qui tiennent dans la largeur donnée.
++pub fn nombre_de_cartes(largeur: f32, disponibles: usize) -> usize {
++    if largeur < LARGEUR_CARTE_MIN {
++        return 0;
++    }
++    ((largeur / LARGEUR_CARTE_MIN) as usize)
++        .min(MAX_CARTES)
++        .min(disponibles)
++}
++
++/// Répartition de la largeur : nombre de colonnes parentes, et aperçu ou non.
++pub fn repartir(largeur: f32, parents: usize) -> (usize, bool) {
++    let apercu = largeur >= LARGEUR_COLONNE + LARGEUR_APERCU;
++    let reste = largeur - LARGEUR_COLONNE - if apercu { LARGEUR_APERCU } else { 0.0 };
++    let place = (reste.max(0.0) / LARGEUR_COLONNE) as usize;
++    (place.min(parents), apercu)
++}
++
++/// Dossiers parents à montrer, du plus haut au plus proche. On part du dossier
++/// personnel si on est dedans, sinon de la racine.
++pub fn parents(chemin: &Path, maison: &Path) -> Vec<PathBuf> {
++    let mut v: Vec<PathBuf> = chemin
++        .ancestors()
++        .skip(1)
++        .take_while(|p| !chemin.starts_with(maison) || p.starts_with(maison))
++        .map(Path::to_path_buf)
++        .collect();
++    v.reverse();
++    v
++}
++
++/// Lignes visibles d'une liste, avec un peu de marge pour un défilement lisse.
++pub fn lignes_visibles(defilement: f32, hauteur: f32, total: usize) -> std::ops::Range<usize> {
++    let premiere = ((defilement / HAUTEUR_LIGNE).floor().max(0.0) as usize).saturating_sub(4);
++    let nombre = (hauteur.max(0.0) / HAUTEUR_LIGNE).ceil() as usize + 9;
++    let debut = premiere.min(total);
++    debut..debut.saturating_add(nombre).min(total)
++}
++
++/// Texte tapé dans la barre : un endroit où aller plutôt qu'une recherche ?
++pub fn est_un_chemin(texte: &str) -> bool {
++    texte.starts_with('/') || texte == "~" || texte.starts_with("~/")
++}
++
++/// Les fichiers modifiés le plus récemment, sans les dossiers ni les cachés.
++fn plus_recents(mut items: Vec<Item>, nombre: usize) -> Vec<Item> {
++    items.retain(|i| !i.metadata.is_dir() && !i.hidden);
++    items.sort_by_cached_key(|i| std::cmp::Reverse(i.metadata.modified()));
++    items.truncate(nombre);
++    items
++}
++
++/// Prépare les cartes de la galerie. Lit le disque : à lancer en arrière-plan.
++pub fn charger_cartes(
++    chemin: &Path,
++    maison: &Path,
++    tailles: IconSizes,
++    cfg: ThumbCfg,
++) -> Vec<Carte> {
++    // Dossier réseau : pas de lecture en double, elle serait lente.
++    let local = fs::metadata(chemin).is_ok_and(|m| FsKind::new(&m) == FsKind::Local);
++    if !local {
++        return Vec::new();
++    }
++    let items = if chemin == maison {
++        let mut items = crate::scan::scan_recents(tailles);
++        items.retain(|i| !i.metadata.is_dir() && !i.hidden);
++        items.truncate(MAX_CARTES);
++        if items.is_empty() {
++            // Rien dans l'historique : les derniers fichiers des dossiers courants.
++            let tous = [
++                dirs::download_dir(),
++                dirs::document_dir(),
++                dirs::picture_dir(),
++                dirs::desktop_dir(),
++            ]
++            .into_iter()
++            .flatten()
++            .filter(|d| d != maison)
++            .flat_map(|d| crate::scan::scan_path(&d, tailles))
++            .collect();
++            items = plus_recents(tous, MAX_CARTES);
++        }
++        items
++    } else {
++        let items = crate::scan::scan_path(&chemin.to_path_buf(), tailles);
++        // Dans un petit dossier, tout se voit déjà d'un coup d'œil.
++        if items
++            .iter()
++            .filter(|i| !i.metadata.is_dir() && !i.hidden)
++            .count()
++            < 8
++        {
++            return Vec::new();
++        }
++        plus_recents(items, MAX_CARTES)
++    };
++    items
++        .into_iter()
++        .map(|item| {
++            let vignette = match item.path_opt() {
++                Some(p) if p.is_file() => ItemThumbnail::new(
++                    p,
++                    item.metadata.clone(),
++                    item.mime.clone(),
++                    THUMBNAIL_SIZE,
++                    u64::from(cfg.max_mem_mb.get()),
++                    cfg.jobs.get().into(),
++                    u64::from(cfg.max_size_mb.get()),
++                ),
++                _ => ItemThumbnail::NotImage,
++            };
++            Carte { item, vignette }
++        })
++        .collect()
++}
++
++/// Prépare les colonnes parentes. Lit le disque : à lancer en arrière-plan.
++pub fn charger_colonnes(
++    chemin: &Path,
++    maison: &Path,
++    tailles: IconSizes,
++    caches: bool,
++) -> Vec<Colonne> {
++    let mut v = parents(chemin, maison);
++    // Au-delà, aucune largeur d'écran ne les montrerait.
++    v.drain(..v.len().saturating_sub(6));
++    v.into_iter()
++        .map(|chemin| {
++            let mut items = crate::scan::scan_path(&chemin, tailles);
++            items.retain(|i| caches || !i.hidden);
++            Colonne { chemin, items }
++        })
++        .collect()
++}
++
++/// Panneau légèrement détaché du fond, aux coins arrondis.
++fn cadre(theme: &theme::Theme) -> widget::container::Style {
++    let c = theme.cosmic();
++    let mut fond = c.bg_component_color();
++    fond.alpha *= 0.55;
++    widget::container::Style {
++        background: Some(Color::from(fond).into()),
++        border: Border {
++            radius: c.radius_s().into(),
++            ..Default::default()
++        },
++        ..Default::default()
++    }
++}
++
++impl Tab {
++    /// Vue réellement affichée : les colonnes n'ont de sens que dans un dossier.
++    pub fn vue_active(&self) -> Vue {
++        match self.vue {
++            Vue::Colonnes if !matches!(self.location, Location::Path(_)) => Vue::Classique,
++            v => v,
++        }
++    }
++
++    /// Vrai si ce clic suit de trop près l'ouverture d'un dossier.
++    pub(super) fn clic_en_trop(&self) -> bool {
++        self.vue_active() == Vue::Colonnes
++            && self
++                .dernier_dossier_ouvert
++                .is_some_and(|i| i.elapsed() < DELAI_ANTI_REBOND)
++    }
++
++    /// Dossier à ouvrir au simple clic, dans la vue en colonnes.
++    pub(super) fn dossier_clique(&self, index: Option<usize>) -> Option<Location> {
++        if self.vue_active() != Vue::Colonnes || !self.selected_clicked {
++            return None;
++        }
++        let item = self.items_opt.as_ref()?.get(index?)?;
++        let seul = self
++            .items_opt
++            .as_ref()?
++            .iter()
++            .filter(|i| i.state.selected)
++            .count()
++            == 1;
++        (item.metadata.is_dir() && item.state.selected && seul)
++            .then(|| item.location_opt.clone())?
++    }
++
++    /// Rangée « Récents » de la galerie, avec sa hauteur exacte.
++    pub(super) fn entete_galerie(&self, largeur: f32) -> Option<(Element<'_, Message>, f32)> {
++        const ESPACE: f32 = 12.0;
++        const HAUT: f32 = 8.0;
++        const TITRE: f32 = 32.0;
++        const TEXTES: f32 = 50.0;
++        if self.vue_active() != Vue::Galerie || !matches!(self.location, Location::Path(_)) {
++            return None;
++        }
++        let largeur = largeur - 2.0 * ESPACE;
++        let n = nombre_de_cartes(largeur, self.cartes.len());
++        if n == 0 {
++            return None;
++        }
++        // Peu de fichiers : les cartes gardent une taille raisonnable.
++        let places = nombre_de_cartes(largeur, MAX_CARTES).max(n);
++        let l = (largeur - ESPACE * (places - 1) as f32) / places as f32;
++        let h_image = (l * 0.62).floor();
++        let mut rangee = widget::row::with_capacity(n).spacing(ESPACE);
++        for carte in &self.cartes[..n] {
++            rangee = rangee.push(self.carte(carte, l, h_image, TEXTES));
++        }
++        let titre = |t| {
++            widget::container(widget::text::heading(t))
++                .height(TITRE)
++                .padding([4, 4, 0, 4])
++        };
++        let colonne = widget::column::with_capacity(4)
++            .push(titre(fl!("seda-recents")))
++            .push(rangee)
++            .push(widget::space::vertical().height(ESPACE))
++            .push(titre(fl!("seda-all-files")))
++            .padding([HAUT as u16, ESPACE as u16, 0, ESPACE as u16]);
++        Some((
++            colonne.into(),
++            HAUT + TITRE * 2.0 + h_image + TEXTES + ESPACE,
++        ))
++    }
++
++    fn carte<'a>(&self, carte: &'a Carte, l: f32, h: f32, textes: f32) -> Element<'a, Message> {
++        let image: Element<'a, Message> = match &carte.vignette {
++            ItemThumbnail::Image(handle, _) => widget::image(handle.clone())
++                .content_fit(ContentFit::Cover)
++                .filter_method(FilterMethod::Linear)
++                .border_radius([10.0; 4])
++                .width(l)
++                .height(h)
++                .into(),
++            ItemThumbnail::Svg(handle) => widget::svg(handle.clone())
++                .content_fit(ContentFit::Contain)
++                .width(l)
++                .height(h)
++                .into(),
++            _ => widget::container(
++                widget::icon::icon(carte.item.icon_handle_grid.clone()).size((h * 0.55) as u16),
++            )
++            .center_x(l)
++            .center_y(h)
++            .into(),
++        };
++        let dossier = carte
++            .item
++            .path_opt()
++            .and_then(|p| p.parent())
++            .map(|p| folder_name(p).0)
++            .unwrap_or_default();
++        let quand = carte
++            .item
++            .metadata
++            .modified()
++            .map(|t| format_time(t, &self.date_time_formatter, &self.time_formatter).to_string())
++            .unwrap_or_default();
++        let detail = if dossier.is_empty() {
++            quand
++        } else {
++            format!("{quand} · {dossier}")
++        };
++        let contenu = widget::column::with_capacity(2)
++            .push(
++                widget::container(image)
++                    .style(cadre)
++                    .width(l)
++                    .height(h)
++                    .clip(true),
++            )
++            .push(
++                widget::column::with_capacity(2)
++                    .push(Item::list_display_name(carte.item.name.as_str()))
++                    .push(
++                        widget::text::caption(detail)
++                            .wrapping(text::Wrapping::None)
++                            .ellipsize(text::Ellipsize::End(text::EllipsizeHeightLimit::Lines(1))),
++                    )
++                    .padding([5, 6]),
++            )
++            .width(l)
++            .height(h + textes);
++        let mut bouton = widget::button::custom(contenu)
++            .padding(0)
++            .class(button_style(false, false, false, false, false, false));
++        if let Some(chemin) = carte.item.path_opt() {
++            bouton = bouton.on_press(Message::Open(Some(chemin.clone())));
++        }
++        widget::tooltip(
++            bouton,
++            widget::text::body(carte.item.name.as_str()),
++            widget::tooltip::Position::Bottom,
++        )
++        .into()
++    }
++
++    /// Vue en colonnes : dossiers parents, dossier ouvert, aperçu.
++    pub(super) fn vue_colonnes(
++        &self,
++    ) -> (
++        Option<Element<'static, Message>>,
++        Element<'_, Message>,
++        bool,
++    ) {
++        let taille = self.size_opt.get().unwrap_or(Size::new(900.0, 600.0));
++        let actuel = self.location.path_opt();
++        // Après un changement de dossier, les colonnes encore justes restent
++        // affichées en attendant les nouvelles : aucun clignotement.
++        let utiles: Vec<&Colonne> = self
++            .colonnes
++            .iter()
++            .filter(|c| actuel.is_some_and(|a| *a != c.chemin && a.starts_with(&c.chemin)))
++            .collect();
++        let (nombre, apercu) = repartir(taille.width, utiles.len());
++
++        let mut rangee = widget::row::with_capacity(nombre + 2)
++            .spacing(8)
++            .padding([8, 12, 12, 12]);
++        for colonne in &utiles[utiles.len() - nombre..] {
++            rangee = rangee.push(self.colonne_parent(colonne, actuel));
++        }
++        let (glisser, principale) = self.colonne_principale(taille);
++        rangee = rangee.push(
++            widget::container(principale)
++                .style(cadre)
++                .padding(4)
++                .width(if apercu {
++                    Length::Fixed(LARGEUR_COLONNE)
++                } else {
++                    Length::Fill
++                })
++                .height(Length::Fill),
++        );
++        if apercu {
++            rangee = rangee.push(self.panneau_apercu());
++        }
++        (
++            glisser,
++            widget::container(rangee).height(Length::Fill).into(),
++            false,
++        )
++    }
++
++    fn ligne<'a>(item: &'a Item, surligne: bool, survole: bool) -> Element<'a, Message> {
++        let mut rangee = widget::row::with_capacity(3)
++            .push(widget::icon::icon(item.icon_handle_list_condensed.clone()).size(20))
++            .push(Item::list_display_name(item.name.as_str()).width(Length::Fill))
++            .spacing(8)
++            .align_y(Alignment::Center)
++            .height(Length::Fill);
++        if item.metadata.is_dir() {
++            rangee = rangee.push(widget::icon::from_name("go-next-symbolic").size(12));
++        }
++        widget::button::custom(rangee)
++            .id(item.state.button_id.clone())
++            .padding([0, 8])
++            .width(Length::Fill)
++            .height(HAUTEUR_LIGNE)
++            .class(button_style(
++                surligne,
++                survole,
++                item.state.cut,
++                true,
++                true,
++                false,
++            ))
++            .into()
++    }
++
++    fn colonne_parent<'a>(
++        &self,
++        colonne: &'a Colonne,
++        actuel: Option<&PathBuf>,
++    ) -> Element<'a, Message> {
++        let mut liste =
++            widget::column::with_capacity(colonne.items.len().min(MAX_LIGNES_PARENT) + 1);
++        let ouvert = |i: &Item| {
++            i.path_opt()
++                .is_some_and(|p| i.metadata.is_dir() && actuel.is_some_and(|a| a.starts_with(p)))
++        };
++        // Le dossier ouvert est toujours visible, même très loin dans la liste.
++        let place = colonne.items.iter().position(ouvert).unwrap_or(0);
++        let debut = if place >= MAX_LIGNES_PARENT {
++            place - MAX_LIGNES_PARENT / 2
++        } else {
++            0
++        };
++        for item in colonne.items.iter().skip(debut).take(MAX_LIGNES_PARENT) {
++            let ligne = Self::ligne(item, ouvert(item), false);
++            let mut zone = mouse_area::MouseArea::new(ligne);
++            if let Some(location) = item.location_opt.clone() {
++                zone = zone.on_press(move |_| Message::Location(location.clone()));
++            }
++            liste = liste.push(zone);
++        }
++        let reste = colonne
++            .items
++            .len()
++            .saturating_sub(debut + MAX_LIGNES_PARENT);
++        if reste > 0 {
++            liste = liste.push(
++                widget::container(widget::text::caption(fl!("seda-more-items", items = reste)))
++                    .padding(8),
++            );
++        }
++        widget::container(widget::scrollable(liste).height(Length::Fill))
++            .style(cadre)
++            .padding(4)
++            .width(LARGEUR_COLONNE)
++            .height(Length::Fill)
++            .into()
++    }
++
++    fn colonne_principale(
++        &self,
++        taille: Size,
++    ) -> (Option<Element<'static, Message>>, Element<'_, Message>) {
++        let mut visibles = Vec::new();
++        let mut caches = 0;
++        for (i, item) in self.column_sort().unwrap_or_default() {
++            if item.hidden && !self.config.show_hidden {
++                item.state.pos_opt.set(None);
++                item.state.rect_opt.set(None);
++                caches += 1;
++                continue;
++            }
++            let n = visibles.len();
++            item.state.pos_opt.set(Some((n, 0)));
++            item.state.rect_opt.set(Some(Rectangle::new(
++                Point::new(0.0, n as f32 * HAUTEUR_LIGNE),
++                Size::new(LARGEUR_COLONNE, HAUTEUR_LIGNE),
++            )));
++            visibles.push((i, item));
++        }
++        if visibles.is_empty() {
++            return (None, self.empty_view(caches > 0));
++        }
++        let hauteur = visibles.len() as f32 * HAUTEUR_LIGNE;
++        self.content_height_opt.set(Some(hauteur));
++        self.item_view_size_opt
++            .set(Some(Size::new(taille.width, taille.height - 80.0)));
++
++        let defilement = self
++            .scroll_opt
++            .map_or(0.0, |o| o.y)
++            .clamp(0.0, (hauteur - 1.0).max(0.0));
++        let plage = lignes_visibles(defilement, taille.height, visibles.len());
++        let vide = |lignes: usize| widget::space::vertical().height(lignes as f32 * HAUTEUR_LIGNE);
++
++        let mut liste = widget::column::with_capacity(plage.len() + 2).push(vide(plage.start));
++        for &(i, item) in &visibles[plage.clone()] {
++            let ligne = mouse_area::MouseArea::new(Self::ligne(
++                item,
++                item.state.selected,
++                item.state.highlighted,
++            ))
++            .on_right_press_no_capture()
++            .on_right_press(move |p| Message::RightClick(p, Some(i)))
++            .on_press(move |_| Message::Click(Some(i)))
++            .on_double_click(move |_| Message::DoubleClick(Some(i)))
++            .on_release(move |_| Message::ClickRelease(Some(i)))
++            .on_middle_press(move |_| Message::MiddleClick(i))
++            .on_enter(move || Message::HighlightActivate(i))
++            .on_exit(move || Message::HighlightDeactivate(i));
++            liste = liste.push(match &item.location_opt {
++                Some(l) if item.metadata.is_dir() => self.dnd_dest(l, ligne),
++                _ => ligne.into(),
++            });
++        }
++        liste = liste.push(vide(visibles.len() - plage.end));
++
++        // Image qui suit la souris quand on déplace la sélection.
++        let choisis: Vec<_> = visibles
++            .iter()
++            .filter(|(_, i)| i.state.selected)
++            .take(12)
++            .collect();
++        let glisser = (!choisis.is_empty()).then(|| {
++            let mut colonne = widget::column::with_capacity(choisis.len()).spacing(4);
++            for (_, item) in choisis {
++                colonne = colonne.push(
++                    widget::row::with_capacity(2)
++                        .push(widget::icon::icon(item.icon_handle_list_condensed.clone()).size(20))
++                        .push(Item::list_display_name(item.name.clone()))
++                        .spacing(8)
++                        .width(LARGEUR_COLONNE),
++                );
++            }
++            Element::from(colonne)
++        });
++        let defilable = widget::scrollable(liste)
++            .id(self.scrollable_id.clone())
++            .on_scroll(Message::Scroll)
++            .width(Length::Fill)
++            .height(Length::Fill);
++        (glisser, defilable.into())
++    }
++
++    fn panneau_apercu(&self) -> Element<'_, Message> {
++        let mut choisis = self.items_opt.iter().flatten().filter(|i| i.state.selected);
++        let contenu: Element<'_, Message> = match (choisis.next(), choisis.count()) {
++            (Some(item), 0) => widget::scrollable(
++                widget::container(item.preview_view(None, self.config.military_time)).padding(14),
++            )
++            .into(),
++            (premier, autres) => {
++                let texte = if premier.is_some() {
++                    fl!("seda-selected", items = (autres + 1))
++                } else {
++                    fl!("seda-preview-hint")
++                };
++                widget::container(widget::text::body(texte).align_x(text::Alignment::Center))
++                    .center(Length::Fill)
++                    .padding(20)
++                    .into()
++            }
++        };
++        widget::container(contenu)
++            .style(cadre)
++            .width(Length::Fill)
++            .height(Length::Fill)
++            .into()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const TAILLES: fn() -> IconSizes = IconSizes::default;
++
++    #[test]
++    fn parents_depuis_le_dossier_personnel() {
++        let maison = Path::new("/home/moi");
++        let v = parents(Path::new("/home/moi/Projets/seda/src"), maison);
++        assert_eq!(
++            v,
++            ["/home/moi", "/home/moi/Projets", "/home/moi/Projets/seda"].map(PathBuf::from)
++        );
++        assert!(parents(maison, maison).is_empty());
++        assert_eq!(
++            parents(Path::new("/etc/apt"), maison),
++            ["/", "/etc"].map(PathBuf::from)
++        );
++        assert!(parents(Path::new("/"), maison).is_empty());
++    }
++
++    #[test]
++    fn repartition_des_colonnes() {
++        assert_eq!(
++            repartir(300.0, 5),
++            (0, false),
++            "fenêtre étroite : le dossier seul"
++        );
++        assert_eq!(repartir(540.0, 5), (0, true));
++        assert_eq!(repartir(1100.0, 5), (2, true));
++        assert_eq!(repartir(1100.0, 1), (1, true));
++        assert_eq!(repartir(0.0, 3), (0, false));
++        for l in 0..4000 {
++            let (n, apercu) = repartir(l as f32, 9);
++            let pris = LARGEUR_COLONNE * (n + 1) as f32 + if apercu { LARGEUR_APERCU } else { 0.0 };
++            assert!(n == 0 || pris <= l as f32, "ça déborde à {l}");
++        }
++    }
++
++    #[test]
++    fn cartes_selon_la_place() {
++        assert_eq!(nombre_de_cartes(100.0, 5), 0);
++        assert_eq!(nombre_de_cartes(400.0, 5), 2);
++        assert_eq!(nombre_de_cartes(5000.0, 9), MAX_CARTES);
++        assert_eq!(nombre_de_cartes(5000.0, 1), 1);
++        assert_eq!(nombre_de_cartes(-20.0, 5), 0);
++        assert_eq!(nombre_de_cartes(f32::NAN, 5), 0);
++    }
++
++    #[test]
++    fn seules_les_lignes_visibles_sont_dessinees() {
++        assert_eq!(lignes_visibles(0.0, 340.0, 3), 0..3);
++        let r = lignes_visibles(34_000.0, 340.0, 100_000);
++        assert!(
++            r.contains(&1000) && r.contains(&1010) && r.len() < 25,
++            "{r:?}"
++        );
++        assert_eq!(lignes_visibles(1e9, 340.0, 10), 10..10);
++        assert_eq!(lignes_visibles(-50.0, 100.0, 0), 0..0);
++        for total in 0..60 {
++            for y in 0..80 {
++                let r = lignes_visibles(y as f32 * 20.0, 300.0, total);
++                assert!(r.start <= r.end && r.end <= total);
++            }
++        }
++    }
++
++    #[test]
++    fn chemin_ou_recherche() {
++        for t in ["/", "/etc", "~", "~/Images"] {
++            assert!(est_un_chemin(t), "{t}");
++        }
++        for t in ["", "photo", "a/b", "~moi", " /etc", "rapport 2026"] {
++            assert!(!est_un_chemin(t), "{t}");
++        }
++    }
++
++    #[test]
++    fn cartes_du_dossier_dans_l_ordre() {
++        let d = tempfile::tempdir().unwrap();
++        let petit = charger_cartes(
++            d.path(),
++            Path::new("/nulle-part"),
++            TAILLES(),
++            ThumbCfg::default(),
++        );
++        assert!(petit.is_empty());
++        for i in 0..12_u64 {
++            let p = d.path().join(format!("f{i}.dat"));
++            fs::write(&p, "x").unwrap();
++            let t = filetime::FileTime::from_unix_time(1_700_000_000 + i as i64 * 60, 0);
++            filetime::set_file_mtime(&p, t).unwrap();
++        }
++        fs::create_dir(d.path().join("dossier")).unwrap();
++        fs::write(d.path().join(".secret"), "x").unwrap();
++        let c = charger_cartes(
++            d.path(),
++            Path::new("/nulle-part"),
++            TAILLES(),
++            ThumbCfg::default(),
++        );
++        let noms: Vec<_> = c.iter().map(|c| c.item.name.as_str()).collect();
++        assert_eq!(noms, ["f11.dat", "f10.dat", "f9.dat", "f8.dat", "f7.dat"]);
++    }
++
++    #[test]
++    fn colonnes_chargees_et_caches_masques() {
++        let d = tempfile::tempdir().unwrap();
++        let fond = d.path().join("a/b/c");
++        fs::create_dir_all(&fond).unwrap();
++        fs::write(d.path().join("a/.cache"), "").unwrap();
++        fs::write(d.path().join("a/visible"), "").unwrap();
++        let v = charger_colonnes(&fond, d.path(), TAILLES(), false);
++        assert_eq!(v.len(), 3);
++        assert_eq!(
++            v[1].items
++                .iter()
++                .map(|i| i.name.as_str())
++                .collect::<Vec<_>>(),
++            ["b", "visible"]
++        );
++        assert_eq!(
++            charger_colonnes(&fond, d.path(), TAILLES(), true)[1]
++                .items
++                .len(),
++            3
++        );
++    }
++
++    #[test]
++    fn dossier_disparu_sans_plantage() {
++        let absent = Path::new("/n/existe/pas");
++        assert!(charger_cartes(absent, Path::new("/x"), TAILLES(), ThumbCfg::default()).is_empty());
++        assert!(
++            charger_colonnes(absent, Path::new("/x"), TAILLES(), true)
++                .iter()
++                .all(|c| c.chemin == Path::new("/") || c.items.is_empty())
++        );
++    }
++}
+diff --git a/src/tab.rs b/src/tab.rs
+index b226b39..493c67f 100644
+--- a/src/tab.rs
++++ b/src/tab.rs
+@@ -62,6 +62,10 @@ use crate::scan::scan_search;
+ use crate::trash::TrashItemSize;
+ use crate::{FxOrderMap, fl, format_size, menu, mime_app, mouse_area};
+ 
++#[path = "seda_vues.rs"]
++mod seda_vues;
++pub use seda_vues::{Carte, Colonne, Vue, charger_cartes, charger_colonnes, est_un_chemin};
++
+ pub const DOUBLE_CLICK_DURATION: Duration = Duration::from_millis(500);
+ pub const HOVER_DURATION: Duration = Duration::from_millis(1600);
+ pub const TYPE_SELECT_TIMEOUT: Duration = Duration::from_millis(1000);
+@@ -563,6 +567,10 @@ pub struct Tab {
+     time_formatter: DateTimeFormatter<fieldsets::T>,
+     window_id: Option<window::Id>,
+     large_image_manager: LargeImageManager,
++    pub vue: Vue,
++    pub cartes: Vec<Carte>,
++    pub colonnes: Vec<Colonne>,
++    dernier_dossier_ouvert: Option<Instant>,
+ }
+ 
+ async fn calculate_dir_size(path: &Path, controller: Controller) -> Result<u64, OperationError> {
+@@ -670,6 +678,11 @@ impl Tab {
+             time_formatter: time_formatter(config.military_time),
+             window_id,
+             large_image_manager: LargeImageManager::new(),
++            // Les fenêtres « Ouvrir » et le bureau gardent l'affichage d'origine.
++            vue: Vue::Classique,
++            cartes: Vec::new(),
++            colonnes: Vec::new(),
++            dernier_dossier_ouvert: None,
+         }
+     }
+ 
+@@ -1184,6 +1197,8 @@ impl Tab {
+         self.location = location.normalize();
+         self.location_ancestors = self.location.ancestors();
+         self.location_title = self.location.title();
++        self.cartes.clear();
++        self.dernier_dossier_ouvert = Some(Instant::now());
+         self.edit_location = None;
+         self.items_opt = None;
+         //TODO: remember scroll by location?
+@@ -1228,6 +1243,13 @@ impl Tab {
+         let mut history_i_opt = None;
+         let mod_ctrl = modifiers.contains(Modifiers::CTRL) && self.mode.multiple();
+         let mod_shift = modifiers.contains(Modifiers::SHIFT) && self.mode.multiple();
++        if matches!(
++            message,
++            Message::Click(Some(_)) | Message::DoubleClick(_) | Message::ClickRelease(_)
++        ) && self.clic_en_trop()
++        {
++            return commands;
++        }
+         match message {
+             Message::AddNetworkDrive => {
+                 commands.push(Command::AddNetworkDrive);
+@@ -1236,6 +1258,9 @@ impl Tab {
+                 commands.push(Command::AutoScroll(auto_scroll));
+             }
+             Message::ClickRelease(click_i_opt) => {
++                if !mod_ctrl && !mod_shift && cd.is_none() {
++                    cd = self.dossier_clique(click_i_opt);
++                }
+                 // Single click to open.
+                 if !mod_ctrl && self.config.single_click {
+                     let mut paths_to_open = Vec::new();
+@@ -1847,6 +1872,8 @@ impl Tab {
+                 self.dehighlight_all();
+                 if self.gallery {
+                     commands.append(&mut self.update(Message::GalleryPrevious, modifiers));
++                } else if self.vue_active() == Vue::Colonnes {
++                    commands.append(&mut self.update(Message::LocationUp, modifiers));
+                 } else {
+                     if let Some((row, col)) =
+                         self.select_focus_pos_opt().or(self.select_first_pos_opt())
+@@ -1906,6 +1933,10 @@ impl Tab {
+                 self.dehighlight_all();
+                 if self.gallery {
+                     commands.append(&mut self.update(Message::GalleryNext, modifiers));
++                } else if self.vue_active() == Vue::Colonnes {
++                    if let Some(l) = self.dossier_clique(self.select_focus) {
++                        commands.append(&mut self.update(Message::Location(l), modifiers));
++                    }
+                 } else {
+                     if let Some((row, col)) =
+                         self.select_focus_pos_opt().or(self.select_last_pos_opt())
+@@ -3451,7 +3482,10 @@ impl Tab {
+         let mut drag_e_i = 0;
+         let mut drag_s_i = 0;
+ 
+-        let mut column = widget::column::with_capacity(2);
++        let mut column = widget::column::with_capacity(3);
++        // Galerie : les derniers fichiers en grand, au-dessus de la grille.
++        let entete = self.entete_galerie(self.size_opt.get().map_or(0.0, |s| s.width));
++        let decalage = entete.as_ref().map_or(0.0, |(_, h)| *h);
+         if let Some(items) = self.column_sort() {
+             let mut count = 0;
+             let mut col = 0;
+@@ -3470,7 +3504,8 @@ impl Tab {
+                 let item_rect = Rectangle::new(
+                     Point::new(
+                         (col * (item_width + column_spacing as usize) + space_xxs as usize) as f32,
+-                        (row * (item_height + grid_spacing as usize) + space_xxs as usize) as f32,
++                        (row * (item_height + grid_spacing as usize) + space_xxs as usize) as f32
++                            + decalage,
+                     ),
+                     Size::new(item_width as f32, item_height as f32),
+                 );
+@@ -3597,6 +3632,9 @@ impl Tab {
+                 return (None, self.empty_view(hidden > 0), false);
+             }
+ 
++            if let Some((entete, _)) = entete {
++                column = column.push(entete);
++            }
+             column = column.push(grid);
+ 
+             //TODO: HACK If we don't reach the bottom of the view, go ahead and add a spacer to do that
+@@ -4133,6 +4171,8 @@ impl Tab {
+             Some(self.location_view())
+         };
+         let (drag_list, mut item_view, can_scroll) = match self.config.view {
++            _ if self.vue_active() == Vue::Colonnes => self.vue_colonnes(),
++            _ if self.vue_active() == Vue::Galerie => self.grid_view(),
+             View::Grid => self.grid_view(),
+             View::List => self.list_view(),
+         };

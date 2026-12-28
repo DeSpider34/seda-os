@@ -1,0 +1,25 @@
+# Gestes au pavé tactile de Seda OS.
+#
+# Pour personnaliser, ne modifie pas ce fichier : crée ~/.config/seda/gestes.toml
+# avec seulement les lignes à changer, puis lance
+#   systemctl --user restart seda-gestes
+#
+# Actions : rien, espaces, recherche, fenetres, applications, terminal, fichiers,
+#   reglages, capture, verrouiller, lecture-pause, piste-suivante,
+#   piste-precedente, couper-son, couper-micro
+# Ou ta propre commande : 3-droite = ["firefox", "--new-window"]
+#
+# 4 doigts vers la gauche ou la droite : espace de travail suivant ou précédent
+# (géré par COSMIC, l'animation suit les doigts).
+
+[gestes]
+3-haut = "espaces"
+3-bas = "recherche"
+3-gauche = "fenetres"
+3-droite = "terminal"
+4-haut = "fichiers"
+4-bas = "capture"
+pincer = "applications"       # 3 doigts ou plus
+ecarter = "reglages"          # 3 doigts ou plus
+3-maintien = "lecture-pause"  # poser sans bouger, une demi-seconde
+4-maintien = "couper-micro"

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Cherche et installe les pilotes et firmwares manquants.
+set -eu
+[ "$(id -u)" = 0 ] || { echo "Lance : sudo seda-pilotes" >&2; exit 1; }
+echo "==> Recherche des mises à jour du noyau et des firmwares"
+apt-get update
+apt-get install -y --only-upgrade linux-generic-hwe-26.04 linux-firmware firmware-sof-signed alsa-ucm-conf
+echo "==> Recherche d'un pilote pour ton matériel"
+systemctl enable gpu-manager.service 2>/dev/null || true
+ubuntu-drivers install || echo "Aucun pilote supplémentaire"
+echo "Terminé. Redémarre pour utiliser les nouveaux pilotes."

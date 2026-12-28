@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Seda
+Description=Écran de démarrage de Seda OS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/seda
+ScriptFile=/usr/share/plymouth/themes/seda/seda.script

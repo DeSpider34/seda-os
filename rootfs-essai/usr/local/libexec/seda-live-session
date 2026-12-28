@@ -1,0 +1,13 @@
+#!/bin/sh
+# Clé d'essai : casper crée un compte sans mot de passe. On lui en donne un, connu
+# de tous, pour que l'écran de connexion et le verrouillage marchent comme sur un
+# vrai système. Pas d'ouverture automatique : elle crée une session de type
+# « tty », que COSMIC refuse de verrouiller.
+set -eu
+id seda >/dev/null 2>&1 || exit 0
+printf 'seda:seda\n' | chpasswd
+# sudo demande donc un mot de passe, lui aussi.
+rm -f /etc/sudoers.d/casper
+# L'installateur en premier dans le dock. Écrit en mémoire : la clé ne change pas.
+dock=/usr/local/share/cosmic/com.system76.CosmicAppList/v1/favorites
+grep -q org.seda.Installer "$dock" || sed -i 's/^\[/["org.seda.Installer", /' "$dock"

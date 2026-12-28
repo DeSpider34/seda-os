@@ -1,0 +1,8 @@
+Package: seda-theme
+Architecture: all
+Section: x11
+Priority: optional
+Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
+Homepage: https://github.com/DeSpider34/seda-os
+Depends: plymouth, plymouth-label
+Description: Fonds, icônes, police et écran de démarrage de Seda OS

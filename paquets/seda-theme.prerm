@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+[ "$1" = remove ] || exit 0
+update-alternatives --remove default.plymouth /usr/share/plymouth/themes/seda/seda.plymouth

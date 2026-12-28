@@ -1,0 +1,3 @@
+# Ouvre les pavés tactiles, et eux seuls, à la personne connectée à l'écran.
+# Les claviers restent inaccessibles aux applis.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", ENV{ID_INPUT_KEYBOARD}!="1", TAG+="uaccess"

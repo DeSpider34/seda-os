@@ -1,0 +1,10 @@
+// Les origines sont écrites en toutes lettres : les valeurs par défaut utilisent
+// le nom de la distribution et ne trouveraient plus rien sous « Seda ».
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern {
+    "origin=Ubuntu,archive=resolute-security";
+    "origin=pop-os-release";
+    "site=packages.mozilla.org";
+};
+Unattended-Upgrade::Automatic-Reboot "false";

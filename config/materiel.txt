@@ -1,0 +1,18 @@
+firmware/intel/sof-ipc4/mtl/sof-mtl.ri* son Intel Meteor Lake
+firmware/intel/sof-ipc4/lnl/sof-lnl.ri* son Intel Lunar Lake
+firmware/intel/sof-ipc4/ptl/sof-ptl.ri* son Intel Panther Lake
+firmware/intel/sof-ipc4-tplg/sof-mtl-*cs35l56*.tplg* haut-parleurs Cirrus CS35L56 (HP OMEN Transcend)
+firmware/cirrus/cs35l56* amplificateurs Cirrus
+firmware/cirrus/cs35l41* amplificateurs Cirrus
+firmware/iwlwifi-gl-c0-fm-c0*.ucode* Wi-Fi Intel BE200
+firmware/mediatek/mt7925* Wi-Fi MediaTek 7925
+firmware/rtw89* Wi-Fi Realtek
+firmware/ath12k* Wi-Fi Qualcomm
+firmware/xe/bmg_guc* graphismes Intel Battlemage
+firmware/amdgpu/gc_12* graphismes AMD RDNA 4
+firmware/nvidia/ad10[0-9]/gsp* graphismes NVIDIA
+modules/NOYAU/kernel/sound/soc/sof* pilote son SOF
+modules/NOYAU/kernel/sound/soc/amd* pilote son AMD
+modules/NOYAU/kernel/drivers/thunderbolt* pilote Thunderbolt
+modules/NOYAU/kernel/drivers/usb/typec* pilote USB-C vers écran
+modules/NOYAU/kernel/drivers/gpu/drm/nouveau* pilote NVIDIA libre

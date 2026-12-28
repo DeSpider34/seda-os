@@ -1,0 +1,10 @@
+Package: seda-bureau
+Architecture: amd64
+Section: x11
+Priority: optional
+Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
+Homepage: https://github.com/DeSpider34/seda-os
+Depends: seda-theme, btrfs-progs, grub2-common, libinput10, libudev1, polkitd, pkexec, zsh
+Recommends: seda-cosmic
+Description: Réglages et outils de Seda OS
+ Apparence, gestes, mises à jour, copies de sécurité et réglages de sécurité.

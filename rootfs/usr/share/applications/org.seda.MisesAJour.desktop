@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mises à jour
+GenericName=Mises à jour du système
+Comment=Vérifie et installe les mises à jour, avec une copie de sécurité
+Exec=seda-apparence mises-a-jour
+Icon=org.seda.MisesAJour
+Terminal=false
+Categories=COSMIC;Settings;System;
+Keywords=mise à jour;update;apt;sécurité;Seda;
+StartupNotify=true

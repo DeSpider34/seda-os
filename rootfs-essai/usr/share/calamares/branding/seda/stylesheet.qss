@@ -1,0 +1,63 @@
+/* Installateur aux couleurs de Seda : mêmes teintes que branding/couleurs.py. */
+* { font-family: "Figtree"; font-size: 14px; color: #F3EFFF; outline: none; }
+QWidget { background: transparent; }
+#mainApp { min-width: 1020px; min-height: 620px; }
+#mainApp, QDialog, QMessageBox { background: #14111E; }
+QToolTip { background: #211C31; border: 1px solid #3A3352; padding: 6px; }
+
+#sidebarApp { background: #0F0C18; }
+#sidebarMenuApp { background: transparent; border: 0; border-radius: 0; padding: 12px 8px; }
+#logoApp { margin: 14px 0 6px 0; }
+#aboutButton, #debugButton { border: 0; padding: 8px; color: #6F6888; }
+
+QPushButton {
+    background: #2A2440; border: 0; border-radius: 19px; min-height: 38px; padding: 0 20px;
+}
+QPushButton:hover { background: #372F54; }
+QPushButton:pressed { background: #453B69; }
+QPushButton:disabled { background: #1B1728; color: #5E5776; }
+#view-button-next { background: #B79CFF; color: #1C1238; font-weight: 600; }
+#view-button-next:hover { background: #C7B2FF; }
+#view-button-next:disabled { background: #2A2440; color: #5E5776; }
+
+QLineEdit, QComboBox, QSpinBox {
+    background: #1E1A2C; border: 1px solid #3A3352; border-radius: 12px;
+    min-height: 36px; padding: 0 12px; selection-background-color: #B79CFF; selection-color: #1C1238;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid #B79CFF; }
+QComboBox::drop-down { border: 0; width: 28px; }
+QComboBox QAbstractItemView, QMenu {
+    background: #1E1A2C; border: 1px solid #3A3352; border-radius: 8px; padding: 4px;
+    selection-background-color: #B79CFF; selection-color: #1C1238;
+}
+QListView, QTreeView, QTableView, QPlainTextEdit, QTextEdit, QTextBrowser {
+    background: #1A1626; border: 1px solid #2C2640; border-radius: 12px; padding: 4px;
+    selection-background-color: #B79CFF; selection-color: #1C1238; alternate-background-color: #1D192B;
+}
+QListView::item, QTreeView::item { min-height: 30px; border-radius: 8px; padding: 0 6px; }
+QListView::item:selected, QTreeView::item:selected { background: #B79CFF; color: #1C1238; }
+QHeaderView::section { background: #211C31; border: 0; padding: 8px; }
+
+QCheckBox, QRadioButton { spacing: 10px; padding: 6px 0; }
+QCheckBox::indicator, QRadioButton::indicator { width: 18px; height: 18px; border: 2px solid #6F6888; background: #1A1626; }
+QCheckBox::indicator { border-radius: 6px; }
+QRadioButton::indicator { border-radius: 11px; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked { background: #B79CFF; border-color: #B79CFF; }
+QCheckBox::indicator:checked { image: url(/usr/share/calamares/branding/seda/coche.png); }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: #B79CFF; }
+
+QProgressBar { background: #211C31; border: 0; border-radius: 5px; min-height: 10px; max-height: 10px; color: transparent; }
+QProgressBar::chunk { background: #B79CFF; border-radius: 5px; }
+#exec-message { color: #A79FC0; }
+
+QScrollArea { border: 0; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar::handle:vertical { background: #453B69; border-radius: 4px; min-height: 32px; }
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: transparent; height: 0; }
+#summaryItemTitle { font-size: 16px; font-weight: 600; }
+/* Calamares y écrit toujours en noir : il lui faut un fond clair. */
+PartitionLabelsView { background: #F6F3FF; border: 0; }
+EncryptWidget QLineEdit { min-height: 24px; border-radius: 10px; }
+/* Ouvrir la session sans mot de passe n'est pas proposé, et cette version n'a pas de réglage pour le masquer. */
+#checkBoxDoAutoLogin { max-width: 0; max-height: 0; min-height: 0; padding: 0; color: transparent; }
+#checkBoxDoAutoLogin::indicator { width: 0; height: 0; border: 0; image: none; }

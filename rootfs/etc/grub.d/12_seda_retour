@@ -1,0 +1,31 @@
+#!/bin/sh
+# Menu « Restaurer une version plus ancienne » (sans accent : Secure Boot impose une
+# police qui ne les connaît pas). Une ligne par copie de sécurité. Chaque copie apporte
+# sa propre entrée (/boot/seda/<copie>/entree.cfg) : rien à régénérer à chaque fois.
+set -e
+[ -x /usr/local/sbin/seda-copies ] || exit 0
+[ "$(stat -f -c %T /)" = btrfs ] || exit 0
+# shellcheck disable=SC1091,SC2154
+. "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
+
+echo 'insmod regexp'
+if [ "$(stat -c %d /boot)" != "$(stat -c %d /)" ]; then
+    # shellcheck disable=SC2154
+    prepare_grub_to_access_device "$(${grub_probe} --target=device /boot)"
+    dossier=/seda
+else
+    prepare_grub_to_access_device "${GRUB_DEVICE}"
+    dossier="$(make_system_path_relative_to_its_root /boot)/seda"
+fi
+cat <<EOF
+set seda_copies=
+for f in $dossier/*/entree.cfg; do if [ -f "\$f" ]; then set seda_copies=oui; fi; done
+if [ "\$seda_copies" = oui ]; then
+submenu "Restaurer une version plus ancienne" --class seda {
+    # La plus récente en premier.
+    set seda_liste=
+    for f in $dossier/*/entree.cfg; do set seda_liste="\$f \$seda_liste"; done
+    for f in \$seda_liste; do source "\$f"; done
+}
+fi
+EOF

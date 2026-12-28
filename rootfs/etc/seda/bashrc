@@ -1,0 +1,10 @@
+# Invite de commande de Seda OS. Chargé par ~/.bashrc.
+case $- in *i*) ;; *) return ;; esac
+
+if [ "$(id -u)" = 0 ]; then
+    # Rouge en administrateur, pour ne pas s'y tromper.
+    PS1='\[\e[38;5;204m\]root \w ❯\[\e[0m\] '
+else
+    PS1='\[\e[38;5;141m\]\w\[\e[38;5;103m\] ❯\[\e[0m\] '
+fi
+alias ls='ls --color=auto' ll='ls -lh' la='ls -A'

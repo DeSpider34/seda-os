@@ -1,0 +1,5 @@
+#!/bin/sh
+# Remplace le script de casper du même nom : l'image est déjà prête (langue, réglages,
+# certificats). Il ralentissait chaque démarrage de la clé et affichait des erreurs.
+[ "${1:-}" = prereqs ] && echo ""
+exit 0

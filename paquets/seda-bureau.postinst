@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+[ "$1" = configure ] || exit 0
+
+# Identité du système : suit la version de ce paquet.
+if [ -e /usr/lib/os-release.ubuntu ]; then
+    cp /usr/share/seda/os-release /usr/lib/os-release.seda
+    mv -f /usr/lib/os-release.seda /usr/lib/os-release
+fi
+
+# Menu de démarrage : GRUB ne sait pas lire un disque chiffré, le thème va dans /boot.
+mkdir -p /boot/grub/themes/seda
+cp -f /usr/share/seda/grub/* /boot/grub/themes/seda/
+if [ -s /boot/grub/grub.cfg ]; then update-grub || true; fi
+
+systemctl enable seda-retour.service >/dev/null 2>&1 || true
+systemctl --global enable seda-gestes.service seda-accueil.service >/dev/null 2>&1 || true
+if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+if command -v update-desktop-database >/dev/null; then update-desktop-database -q || true; fi

@@ -1,0 +1,5 @@
+#!/bin/sh
+# À la première connexion, la liste des paquets n'a jamais été téléchargée.
+case "${2:-}" in up | connectivity-change) ;; *) exit 0 ;; esac
+for f in /var/lib/apt/lists/*_Packages*; do [ -e "$f" ] && exit 0; done
+exec systemctl start --no-block seda-listes.service

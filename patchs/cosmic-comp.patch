@@ -1,0 +1,2709 @@
+diff --git a/cosmic-comp-config/src/lib.rs b/cosmic-comp-config/src/lib.rs
+index e020edc..f6c6fc9 100644
+--- a/cosmic-comp-config/src/lib.rs
++++ b/cosmic-comp-config/src/lib.rs
+@@ -115,6 +115,12 @@ pub struct CosmicCompConfig {
+     pub cursor_size: Option<u32>,
+     pub activation_policy: ActivationPolicy,
+     pub decoration_preference: DecorationPreference,
++    /// Seda OS : animation entre deux bureaux
++    pub seda_transition: workspace::TransitionBureaux,
++    /// Seda OS : apparence d'Alt+Tab
++    pub seda_alternance: workspace::AlternanceFenetres,
++    /// Seda OS : action de la touche Super, seule
++    pub seda_super: workspace::ActionSuper,
+ }
+ 
+ impl Default for CosmicCompConfig {
+@@ -156,6 +162,9 @@ impl Default for CosmicCompConfig {
+             cursor_size: None,
+             activation_policy: ActivationPolicy::default(),
+             decoration_preference: DecorationPreference::default(),
++            seda_transition: Default::default(),
++            seda_alternance: Default::default(),
++            seda_super: Default::default(),
+         }
+     }
+ }
+diff --git a/cosmic-comp-config/src/workspace.rs b/cosmic-comp-config/src/workspace.rs
+index 6267626..dc58c4c 100644
+--- a/cosmic-comp-config/src/workspace.rs
++++ b/cosmic-comp-config/src/workspace.rs
+@@ -30,6 +30,41 @@ impl Default for WorkspaceConfig {
+     }
+ }
+ 
++/// Seda OS : animation jouée quand on change de bureau.
++#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
++pub enum TransitionBureaux {
++    /// Glissement simple, comme dans COSMIC
++    Glissement,
++    /// Les bureaux sont les faces d'un cube
++    #[default]
++    Cube,
++    /// Le nouveau bureau arrive comme un pli de soie
++    Vague,
++    /// Les bureaux sont des cartes sur un manège
++    Carrousel,
++}
++
++/// Seda OS : ce que montre Alt+Tab.
++#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
++pub enum AlternanceFenetres {
++    #[default]
++    Cartes,
++    Carrousel,
++    Grille,
++    /// La liste de COSMIC
++    Liste,
++}
++
++/// Seda OS : ce que fait la touche Super, seule.
++#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
++pub enum ActionSuper {
++    /// Montre toutes les fenêtres
++    #[default]
++    Fenetres,
++    /// Ouvre la recherche de COSMIC
++    Recherche,
++}
++
+ #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+ pub enum WorkspaceMode {
+     #[default]
+diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
+index 9ad6158..3475434 100644
+--- a/src/backend/render/mod.rs
++++ b/src/backend/render/mod.rs
+@@ -5,6 +5,7 @@ use std::{
+     cell::RefCell,
+     collections::HashMap,
+     ops::ControlFlow,
++    rc::Rc,
+     sync::{Arc, Weak},
+     time::Instant,
+ };
+@@ -30,9 +31,10 @@ use crate::{
+         CosmicMappedRenderElement, OutputId, OverviewMode, SeatExt, Trigger, WorkspaceDelta,
+         WorkspaceRenderElement,
+         element::CosmicMappedKey,
+-        focus::{FocusTarget, Stage, render_input_order, target::WindowGroup},
++        focus::{FocusTarget, Stage, render_input_order, target::WindowGroup, workspace_progress},
+         grabs::{SeatMenuGrabState, SeatMoveGrabState},
+         layout::tiling::ANIMATION_DURATION,
++        seda_vue::Vue,
+         zoom::ZoomState,
+     },
+     utils::{prelude::*, quirks::workspace_overview_is_open},
+@@ -50,12 +52,13 @@ use crate::{
+ };
+ 
+ use cosmic::Theme;
++use cosmic_comp_config::workspace::{TransitionBureaux, WorkspaceLayout};
+ use smithay::{
+     backend::{
+         allocator::Fourcc,
+         drm::{DrmDeviceFd, DrmNode},
+         renderer::{
+-            Color32F, Offscreen, Texture, TextureFilter,
++            Color32F, Offscreen, Renderer, Texture, TextureFilter,
+             damage::{Error as RenderError, OutputDamageTracker, RenderOutputResult},
+             element::{
+                 Element, Id, Kind, NamespacedElement, RenderElement, WeakId,
+@@ -67,7 +70,7 @@ use smithay::{
+             },
+             gles::{
+                 GlesError, GlesPixelProgram, GlesRenderer, GlesTexProgram, GlesTexture, Uniform,
+-                UniformName, UniformType,
++                UniformName, UniformType, UniformValue,
+                 element::{PixelShaderElement, TextureShaderElement},
+             },
+             glow::GlowRenderer,
+@@ -81,7 +84,10 @@ use smithay::{
+     utils::{
+         IsAlive, Logical, Monotonic, Physical, Point, Rectangle, Scale, Size, Time, Transform,
+     },
+-    wayland::{compositor::with_states, dmabuf::get_dmabuf, session_lock::LockSurface},
++    wayland::{
++        compositor::with_states, dmabuf::get_dmabuf, session_lock::LockSurface,
++        shell::wlr_layer::Layer,
++    },
+ };
+ 
+ #[cfg(feature = "debug")]
+@@ -91,6 +97,7 @@ pub mod animations;
+ pub mod cursor;
+ pub mod element;
+ pub mod shadow;
++pub mod transition;
+ pub mod wayland;
+ use self::element::{AsGlowRenderer, CosmicElement};
+ 
+@@ -125,8 +132,10 @@ impl AsMut<GlowRenderer> for RendererRef<'_> {
+     }
+ }
+ 
+-pub static CLEAR_COLOR: Color32F = Color32F::new(0.153, 0.161, 0.165, 1.0);
++// Seda : même teinte que le fond, pour éviter un éclair gris à l'ouverture de session.
++pub static CLEAR_COLOR: Color32F = Color32F::new(0.047, 0.035, 0.078, 1.0);
+ pub static OUTLINE_SHADER: &str = include_str!("./shaders/rounded_outline.frag");
++pub static TRANSITION_SHADER: &str = include_str!("./shaders/transition.frag");
+ pub static RECTANGLE_SHADER: &str = include_str!("./shaders/rounded_rectangle.frag");
+ pub static POSTPROCESS_SHADER: &str = include_str!("./shaders/offscreen.frag");
+ pub static GROUP_COLOR: [f32; 3] = [0.788, 0.788, 0.788];
+@@ -389,6 +398,14 @@ impl BackdropShader {
+ 
+ pub struct PostprocessShader(pub GlesTexProgram);
+ 
++/// Seda OS : shader des transitions et textures gardées pendant un changement de bureau.
++struct TransitionShader(GlesTexProgram);
++
++type TexturesTransition = HashMap<(i32, i32), [GlesTexture; 2]>;
++
++#[derive(Default)]
++struct CacheTransition(Rc<RefCell<TexturesTransition>>);
++
+ pub fn init_shaders(renderer: &mut GlesRenderer) -> Result<(), GlesError> {
+     {
+         let egl_context = renderer.egl_context();
+@@ -445,6 +462,19 @@ pub fn init_shaders(renderer: &mut GlesRenderer) -> Result<(), GlesError> {
+             UniformName::new("window_corner_radius", UniformType::_4f),
+         ],
+     )?;
++    let transition_shader = renderer.compile_custom_texture_shader(
++        TRANSITION_SHADER,
++        &[
++            UniformName::new("ecran_vers_face", UniformType::Matrix3x3),
++            UniformName::new("vertical", UniformType::_1f),
++            UniformName::new("onde", UniformType::_3f),
++            UniformName::new("lumiere", UniformType::_1f),
++            UniformName::new("taille", UniformType::_2f),
++            UniformName::new("rayon", UniformType::_1f),
++            UniformName::new("fond", UniformType::_4f),
++            UniformName::new("finesse", UniformType::_1f),
++        ],
++    )?;
+     let blur_shaders = BlurShaders::compile(renderer)?;
+ 
+     let egl_context = renderer.egl_context();
+@@ -457,6 +487,9 @@ pub fn init_shaders(renderer: &mut GlesRenderer) -> Result<(), GlesError> {
+     egl_context
+         .user_data()
+         .insert_if_missing(|| PostprocessShader(postprocess_shader));
++    egl_context
++        .user_data()
++        .insert_if_missing(|| TransitionShader(transition_shader));
+     egl_context
+         .user_data()
+         .insert_if_missing(|| ClippingShader(clipping_shader));
+@@ -833,7 +866,84 @@ where
+         )
+     };
+ 
++    // Seda OS : pendant une transition 3D, chaque bureau est rassemblé à part.
++    transition::signaler_rendu_logiciel(
++        Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()).is_software(),
++    );
++    let choix = transition::active();
++    let animation = previous
++        .as_ref()
++        .filter(|_| {
++            choix != TransitionBureaux::Glissement
++                && element_filter == ElementFilter::All
++                && shell.session_lock.is_none()
++                && zoom_scale == 1.0
++                && matches!(overview.0, OverviewMode::None)
++        })
++        .map(|(handle, idx, delta)| {
++            let (en_avant, avancement) = workspace_progress(delta, *idx, current.1);
++            let taille = output.geometry().size.as_logical();
++            let vertical = shell.workspaces.layout == WorkspaceLayout::Vertical;
++            // Décalages ajoutés par `render_input_order`, à retirer.
++            let decalage = |part: f32| -> Point<i32, Logical> {
++                if vertical {
++                    (0, (taille.h as f32 * part).round() as i32).into()
++                } else {
++                    ((taille.w as f32 * part).round() as i32, 0).into()
++                }
++            };
++            let sens = if en_avant { 1.0 } else { -1.0 };
++            let ancien = decalage(-avancement * sens);
++            let nouveau = ancien + decalage(sens);
++            Animation {
++                handle: *handle,
++                idx: *idx,
++                decalages: [ancien, nouveau],
++                scene: transition::scene(choix, avancement as f64, en_avant),
++                vertical,
++            }
++        });
++    // Seda OS : les fenêtres étalées remplacent le bureau, entre les barres et le fond d'écran.
++    let vue = shell.vue.as_ref().filter(|v| {
++        v.output == *output
++            && v.visible()
++            && previous.is_none()
++            && shell.session_lock.is_none()
++            && element_filter != ElementFilter::ExcludeWorkspaceOverview
++    });
++    let mut vue_dessinee = false;
++    let mut faces: [Vec<ElementBureau<R>>; 2] = [Vec::new(), Vec::new()];
++    let mut place_des_faces = None;
++    if animation.is_none() {
++        // Mémoire graphique rendue dès que rien ne bouge.
++        if let Some(cache) = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
++            .egl_context()
++            .user_data()
++            .get::<CacheTransition>()
++        {
++            cache.0.borrow_mut().clear();
++        }
++    }
++
+     render_input_order::<()>(&shell, output, previous, current, element_filter, |stage| {
++        if let Some(vue) = vue
++            && matches!(
++                stage,
++                Stage::Workspace { .. }
++                    | Stage::WorkspacePopups { .. }
++                    | Stage::Sticky(_)
++                    | Stage::StickyPopups(_)
++                    | Stage::OverrideRedirect { .. }
++            )
++        {
++            if matches!(stage, Stage::Workspace { .. }) && !vue_dessinee {
++                vue_dessinee = true;
++                elements_vue(renderer, vue, &theme, scale, &crop_to_output, &mut |e| {
++                    elements.push(e)
++                });
++            }
++            return ControlFlow::Continue(());
++        }
+         match stage {
+             Stage::ZoomUI => {
+                 ZoomState::render(renderer, output, &mut |elem| {
+@@ -846,11 +956,18 @@ where
+                 })
+             }
+             Stage::LayerPopup {
++                layer,
+                 popup,
+                 location,
+                 workspace_idx,
+-                ..
+             } => {
++                let face = animation
++                    .as_ref()
++                    .and_then(|a| a.face_du_calque(layer.layer(), workspace_idx));
++                let location = match (&animation, face) {
++                    (Some(a), Some(face)) => location - a.decalages[face].as_global(),
++                    _ => location,
++                };
+                 let mut geometry = popup.geometry().as_global();
+                 geometry.loc += location;
+ 
+@@ -881,10 +998,11 @@ where
+                     blur_strength,
+                     FRAME_TIME_FILTER,
+                     &mut |elem| {
+-                        elements.extend(
+-                            crop_to_output(NamespacedElement::new(elem, namespace).into())
+-                                .map(Into::into),
+-                        )
++                        let elem = crop_to_output(NamespacedElement::new(elem, namespace).into());
++                        match face {
++                            Some(face) => faces[face].extend(elem),
++                            None => elements.extend(elem.map(Into::into)),
++                        }
+                     },
+                     None,
+                 )
+@@ -894,6 +1012,13 @@ where
+                 location,
+                 workspace_idx,
+             } => {
++                let face = animation
++                    .as_ref()
++                    .and_then(|a| a.face_du_calque(layer.layer(), workspace_idx));
++                let location = match (&animation, face) {
++                    (Some(a), Some(face)) => location - a.decalages[face].as_global(),
++                    _ => location,
++                };
+                 let mut geometry = layer.geometry().as_global();
+                 geometry.loc += location;
+                 let geometry = geometry.to_local(output).as_logical();
+@@ -929,10 +1054,11 @@ where
+                     blur_strength,
+                     FRAME_TIME_FILTER,
+                     &mut |elem| {
+-                        elements.extend(
+-                            crop_to_output(NamespacedElement::new(elem, namespace).into())
+-                                .map(Into::into),
+-                        )
++                        let elem = crop_to_output(NamespacedElement::new(elem, namespace).into());
++                        match face {
++                            Some(face) => faces[face].extend(elem),
++                            None => elements.extend(elem.map(Into::into)),
++                        }
+                     },
+                     None,
+                 );
+@@ -1031,6 +1157,9 @@ where
+                 );
+             }
+             Stage::WorkspacePopups { workspace, offset } => {
++                let face = animation
++                    .as_ref()
++                    .map(|a| a.face_du_bureau(&workspace.handle));
+                 workspace.render_popups(
+                     renderer,
+                     last_active_seat,
+@@ -1040,6 +1169,10 @@ where
+                     scanout_node,
+                     &mut |elem| {
+                         if let Some(elem) = crop_to_output(elem) {
++                            if let Some(face) = face {
++                                faces[face].push(elem);
++                                return;
++                            }
+                             elements.push(CosmicElement::Workspace(
+                                 RelocateRenderElement::from_element(
+                                     elem,
+@@ -1052,6 +1185,11 @@ where
+                 );
+             }
+             Stage::Workspace { workspace, offset } => {
++                let face = animation
++                    .as_ref()
++                    .map(|a| a.face_du_bureau(&workspace.handle));
++                // Les barres restent devant, immobiles ; les bureaux tournent derrière.
++                place_des_faces.get_or_insert(elements.len());
+                 workspace.render(
+                     renderer,
+                     last_active_seat,
+@@ -1063,6 +1201,10 @@ where
+                     scanout_node,
+                     &mut |elem| {
+                         if let Some(elem) = crop_to_output(elem) {
++                            if let Some(face) = face {
++                                faces[face].push(elem);
++                                return;
++                            }
+                             elements.push(CosmicElement::Workspace(
+                                 RelocateRenderElement::from_element(
+                                     elem,
+@@ -1078,10 +1220,291 @@ where
+ 
+         ControlFlow::Continue(())
+     })?;
++    std::mem::drop(shell);
++
++    if let Some(animation) = animation {
++        let compose = elements_transition(renderer, output, &theme, &animation, &faces)?;
++        let place = place_des_faces.unwrap_or(elements.len());
++        elements.splice(place..place, compose);
++    }
+ 
+     Ok(elements)
+ }
+ 
++/// Seda OS : fenêtres réduites, avec leur icône et leur titre. Voir [`crate::shell::seda_vue`].
++fn elements_vue<R>(
++    renderer: &mut R,
++    vue: &Vue,
++    theme: &Theme,
++    scale: f64,
++    crop_to_output: &dyn Fn(WorkspaceRenderElement<R>) -> Option<ElementBureau<R>>,
++    push: &mut dyn FnMut(CosmicElement<R>),
++) where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++    WorkspaceRenderElement<R>: RenderElement<R>,
++{
++    let poser = |elem: WorkspaceRenderElement<R>| {
++        crop_to_output(elem).map(|e| {
++            CosmicElement::Workspace(RelocateRenderElement::from_element(
++                e,
++                Point::from((0, 0)),
++                Relocate::Relative,
++            ))
++        })
++    };
++    let accent = theme.cosmic().accent_color();
++    let ouverture = vue.ouverture() as f32;
++
++    for dessin in vue.dessins() {
++        if dessin.opacite_etiquette > 0.0 {
++            dessin.etiquette.push_render_elements(
++                renderer,
++                dessin.place_etiquette().to_physical_precise_round(scale),
++                scale.into(),
++                dessin.opacite_etiquette,
++                [0; 4],
++                &mut |elem| push(CosmicElement::Zoom(elem)),
++                None,
++            );
++        }
++
++        let geometrie = dessin.fenetre.0.geometry();
++        if geometrie.size.w <= 0 || geometrie.size.h <= 0 {
++            continue;
++        }
++        let reduction = Scale {
++            x: dessin.cadre.size.w / geometrie.size.w as f64,
++            y: dessin.cadre.size.h / geometrie.size.h as f64,
++        };
++        // Coins arrondis à la même taille, quelle que soit la réduction.
++        let rayon = (12.0 / reduction.y.max(0.05)).min(200.0) as u8;
++        let coin: Point<i32, Physical> = dessin.cadre.loc.to_physical_precise_round(scale);
++        let surface = coin - geometrie.loc.to_physical_precise_round(scale);
++        dessin.fenetre.push_render_elements(
++            renderer,
++            surface,
++            scale.into(),
++            dessin.opacite,
++            Some(false),
++            None,
++            true,
++            [rayon; 4],
++            0,
++            &mut |elem| {
++                let elem = crate::shell::element::window::CosmicWindowRenderElement::from(elem);
++                let elem = RescaleRenderElement::from_element(elem, coin, reduction);
++                if let Some(elem) = poser(elem.into()) {
++                    push(elem);
++                }
++            },
++            None,
++        );
++
++        if dessin.choisie && ouverture > 0.0 {
++            let cadre: Rectangle<i32, Logical> = dessin.cadre.to_i32_round();
++            let anneau = IndicatorShader::focus_element(
++                renderer,
++                vue.anneau.clone(),
++                cadre.as_local(),
++                4,
++                [12; 4],
++                ouverture,
++                scale,
++                [accent.red, accent.green, accent.blue],
++            );
++            let elem = Into::<CosmicMappedRenderElement<R>>::into(anneau);
++            if let Some(elem) = poser(elem.into()) {
++                push(elem);
++            }
++        }
++    }
++
++    // Assombrit le fond d'écran : les fenêtres et leurs titres ressortent.
++    let voile = BackdropShader::element(
++        renderer,
++        vue.fond.clone(),
++        Rectangle::from_size(vue.output.geometry().size.as_local()),
++        0.,
++        ouverture * 0.42,
++        [0.02, 0.015, 0.035],
++    );
++    let elem = Into::<CosmicMappedRenderElement<R>>::into(voile);
++    if let Some(elem) = poser(elem.into()) {
++        push(elem);
++    }
++}
++
++/// Élément d'un bureau, avant sa mise en place dans la transition.
++type ElementBureau<R> = CropRenderElement<RescaleRenderElement<WorkspaceRenderElement<R>>>;
++
++/// Changement de bureau en cours. Indice 0 : ancien bureau, 1 : nouveau.
++struct Animation {
++    handle: WorkspaceHandle,
++    idx: usize,
++    decalages: [Point<i32, Logical>; 2],
++    scene: transition::Scene,
++    vertical: bool,
++}
++
++impl Animation {
++    fn face_du_bureau(&self, handle: &WorkspaceHandle) -> usize {
++        usize::from(*handle != self.handle)
++    }
++
++    /// Seuls le fond d'écran et le calque du bas suivent les bureaux.
++    fn face_du_calque(&self, calque: Layer, idx: usize) -> Option<usize> {
++        matches!(calque, Layer::Background | Layer::Bottom).then_some(usize::from(idx != self.idx))
++    }
++}
++
++/// Dessine chaque bureau dans une texture, puis la place dans l'espace.
++fn elements_transition<R>(
++    renderer: &mut R,
++    output: &Output,
++    theme: &Theme,
++    animation: &Animation,
++    contenus: &[Vec<ElementBureau<R>>; 2],
++) -> Result<Vec<CosmicElement<R>>, RenderError<R::Error>>
++where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++    WorkspaceRenderElement<R>: RenderElement<R>,
++{
++    let config = PostprocessOutputConfig::for_output_untransformed(output);
++    let size = config.size;
++    if size.w <= 0 || size.h <= 0 {
++        return Err(OutputNoMode.into());
++    }
++
++    let egl_context = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()).egl_context();
++    egl_context
++        .user_data()
++        .insert_if_missing(CacheTransition::default);
++    let programme = egl_context
++        .user_data()
++        .get::<TransitionShader>()
++        .expect("TransitionShader should be available through `init_shaders`")
++        .0
++        .clone();
++    let cache = egl_context
++        .user_data()
++        .get::<CacheTransition>()
++        .expect("inséré juste au-dessus")
++        .0
++        .clone();
++    let textures = RefCell::borrow(&cache).get(&(size.w, size.h)).cloned();
++    let mut textures = match textures {
++        Some(textures) => textures,
++        None => {
++            let buffer_size = size.to_logical(1).to_buffer(1, Transform::Normal);
++            let mut creer = || {
++                Offscreen::<GlesTexture>::create_buffer(renderer, Fourcc::Abgr8888, buffer_size)
++                    .map_err(RenderError::Rendering)
++            };
++            let textures = [creer()?, creer()?];
++            cache
++                .borrow_mut()
++                .insert((size.w, size.h), textures.clone());
++            textures
++        }
++    };
++
++    let visibles = [animation.scene.precedent, animation.scene.courant];
++    for ((texture, contenu), visible) in textures.iter_mut().zip(contenus).zip(&visibles) {
++        if visible.is_none() {
++            continue;
++        }
++        let mut fb = renderer.bind(texture).map_err(RenderError::Rendering)?;
++        OutputDamageTracker::new(size, config.fractional_scale, Transform::Normal).render_output(
++            renderer,
++            &mut fb,
++            0,
++            contenu,
++            CLEAR_COLOR,
++        )?;
++    }
++
++    let context_id = Renderer::context_id(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
++    let taille_logique = output.geometry().size.as_logical();
++    let zone =
++        Rectangle::from_size(taille_logique.to_physical_precise_round(config.fractional_scale));
++    let habiller = |texture: &GlesTexture, face: Option<transition::Face>, fond: [f32; 4]| {
++        let element = TextureRenderElement::from_static_texture(
++            Id::new(),
++            context_id.clone(),
++            Point::<f64, Physical>::from((0., 0.)),
++            texture.clone(),
++            1,
++            Transform::Normal,
++            None,
++            None,
++            Some(taille_logique),
++            None,
++            Kind::Unspecified,
++        );
++        let (matrice, onde, lumiere, arrondi) = match face {
++            Some(face) => (face.matrice_gl(), face.onde, face.lumiere, face.arrondi),
++            None => ([1., 0., 0., 0., 1., 0., 0., 0., 1.], [0.; 3], 1., 0.),
++        };
++        let element = TextureShaderElement::new(
++            element,
++            programme.clone(),
++            vec![
++                Uniform::new(
++                    "ecran_vers_face",
++                    UniformValue::Matrix3x3 {
++                        matrices: vec![matrice],
++                        transpose: false,
++                    },
++                ),
++                Uniform::new("vertical", if animation.vertical { 1.0f32 } else { 0.0 }),
++                Uniform::new("onde", onde),
++                Uniform::new("lumiere", lumiere),
++                Uniform::new("taille", [size.w as f32, size.h as f32]),
++                Uniform::new("rayon", arrondi * size.h.min(size.w) as f32 * 0.03),
++                Uniform::new("fond", fond),
++                Uniform::new("finesse", animation.scene.finesse),
++            ],
++        );
++        CropRenderElement::from_element(
++            RelocateRenderElement::from_element(
++                RescaleRenderElement::from_element(element, Point::from((0, 0)), 1.0),
++                Point::from((0, 0)),
++                Relocate::Relative,
++            ),
++            config.fractional_scale,
++            zone,
++        )
++        .map(CosmicElement::Postprocess)
++    };
++
++    let mut faces = visibles
++        .into_iter()
++        .zip(&textures)
++        .filter_map(|(face, texture)| face.map(|face| (face, texture)))
++        .collect::<Vec<_>>();
++    faces.sort_by(|a, b| a.0.profondeur.total_cmp(&b.0.profondeur));
++
++    let cosmic = theme.cosmic();
++    let (base, accent) = (cosmic.bg_color(), cosmic.accent_color());
++    let teinte = |b: f32, a: f32| (b * 0.45 + a * 0.10).clamp(0.0, 1.0);
++    let fond = [
++        teinte(base.red, accent.red),
++        teinte(base.green, accent.green),
++        teinte(base.blue, accent.blue),
++        1.0,
++    ];
++
++    Ok(faces
++        .into_iter()
++        .filter_map(|(face, texture)| habiller(texture, Some(face), [0.0; 4]))
++        .chain(habiller(&textures[0], None, fond))
++        .collect())
++}
++
+ fn session_lock_elements<R>(
+     renderer: &mut R,
+     output: &Output,
+diff --git a/src/backend/render/shaders/transition.frag b/src/backend/render/shaders/transition.frag
+new file mode 100644
+index 0000000..470d030
+--- /dev/null
++++ b/src/backend/render/shaders/transition.frag
+@@ -0,0 +1,72 @@
++#version 100
++
++//_DEFINES_
++
++#if defined(EXTERNAL)
++#extension GL_OES_EGL_image_external : require
++#endif
++
++precision highp float;
++#if defined(EXTERNAL)
++uniform samplerExternalOES tex;
++#else
++uniform sampler2D tex;
++#endif
++
++uniform float alpha;
++varying vec2 v_coords;
++
++#if defined(DEBUG_FLAGS)
++uniform float tint;
++#endif
++
++// Seda OS : place un bureau dans l'espace. Calculs expliqués dans transition.rs.
++uniform mat3 ecran_vers_face;
++uniform float vertical;
++uniform vec3 onde;
++uniform float lumiere;
++uniform vec2 taille;
++uniform float rayon;
++uniform vec4 fond;
++uniform float finesse;
++
++vec4 echantillon(vec2 s) {
++    if (vertical > 0.5) s = s.yx;
++    float relief = 0.0;
++    if (onde.x > 0.0) {
++        float a = s.y * onde.y + onde.z;
++        // Le bord du pli suit la soie, l'ombre suit la pente du tissu.
++        relief = onde.x * (0.9 * cos(a + s.x * 5.0) + 0.5 * sin(s.x * 9.0 - a));
++        s.x += onde.x * sin(a);
++    }
++    vec3 h = ecran_vers_face * vec3(s, 1.0);
++    if (h.z <= 0.0) return vec4(0.0);
++    vec2 f = h.xy / h.z;
++    if (vertical > 0.5) f = f.yx;
++    vec2 bord = abs(f);
++    if (bord.x > 1.0 || bord.y > 1.0) return vec4(0.0);
++    if (rayon > 0.0) {
++        vec2 q = (bord - 1.0) * taille * 0.5 + rayon;
++        if (q.x > 0.0 && q.y > 0.0 && dot(q, q) > rayon * rayon) return vec4(0.0);
++    }
++    vec3 couleur = texture2D(tex, f * 0.5 + 0.5).rgb * lumiere;
++    couleur = relief > 0.0 ? mix(couleur, vec3(1.0), relief * 0.55) : couleur * (1.0 + relief * 1.6);
++    return vec4(couleur, 1.0);
++}
++
++void main() {
++    vec2 s = v_coords * 2.0 - 1.0;
++    if (fond.a > 0.5) {
++        // Fond derrière le cube : la teinte du thème, plus sombre vers les bords.
++        gl_FragColor = vec4(fond.rgb * (1.15 - 0.45 * min(dot(s, s), 1.6)), 1.0) * alpha;
++        return;
++    }
++    // Quatre points par pixel : bords lisses et texte sans fourmillement.
++    // `finesse` vaut 0 au départ et à l'arrivée, pour une image parfaitement nette.
++    vec2 pas = 0.75 * finesse / taille;
++    vec4 somme = echantillon(s + vec2(-pas.x, -pas.y * 0.33))
++        + echantillon(s + vec2(pas.x * 0.33, -pas.y))
++        + echantillon(s + vec2(pas.x, pas.y * 0.33))
++        + echantillon(s + vec2(-pas.x * 0.33, pas.y));
++    gl_FragColor = somme * 0.25 * alpha;
++}
+diff --git a/src/backend/render/transition.rs b/src/backend/render/transition.rs
+new file mode 100644
+index 0000000..ed7d8f2
+--- /dev/null
++++ b/src/backend/render/transition.rs
+@@ -0,0 +1,428 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// Ajout de Seda OS : transitions animées entre les bureaux.
++
++//! Calculs des transitions entre deux bureaux (cube, vague de soie, carrousel).
++//!
++//! Chaque bureau est d'abord dessiné dans une texture. Un shader place ensuite
++//! cette texture dans l'espace : pour chaque point de l'écran, il cherche quel
++//! point du bureau s'y trouve. Tout ce module est du calcul pur, donc testable
++//! sans carte graphique.
++//!
++//! Convention : l'axe principal est celui du déplacement (horizontal ou
++//! vertical). Écran et bureaux y sont mesurés de -1 à 1, sur les deux axes.
++
++use std::{
++    f64::consts::{FRAC_PI_2, PI},
++    sync::{
++        LazyLock,
++        atomic::{AtomicBool, AtomicU8, Ordering},
++    },
++    time::Duration,
++};
++
++use cosmic_comp_config::workspace::TransitionBureaux;
++
++/// Distance de la caméra à l'écran. Plus elle est grande, moins l'effet 3D est fort.
++const DISTANCE: f64 = 3.2;
++/// Largeur maximale du pli de soie. Doit rester sous 2/π pour ne jamais montrer de vide.
++const AMPLITUDE_VAGUE: f64 = 0.16;
++
++static CHOIX: AtomicU8 = AtomicU8::new(0);
++static RENDU_LOGICIEL: AtomicBool = AtomicBool::new(false);
++
++/// `SEDA_ESSAI_TRANSITIONS=<durée en ms>` : pour les essais dans une machine sans
++/// carte graphique, garde les effets et les ralentit.
++static ESSAI: LazyLock<Option<Duration>> = LazyLock::new(|| {
++    let ms = std::env::var("SEDA_ESSAI_TRANSITIONS").ok()?.parse().ok()?;
++    Some(Duration::from_millis(u64::clamp(ms, 1, 60_000)))
++});
++
++/// Enregistre le choix fait dans les réglages.
++pub fn choisir(transition: TransitionBureaux) {
++    let code = match transition {
++        TransitionBureaux::Glissement => 0,
++        TransitionBureaux::Cube => 1,
++        TransitionBureaux::Vague => 2,
++        TransitionBureaux::Carrousel => 3,
++    };
++    CHOIX.store(code, Ordering::Relaxed);
++}
++
++/// Sans vraie carte graphique, les effets 3D saccaderaient : on garde le glissement.
++pub fn signaler_rendu_logiciel(logiciel: bool) {
++    let logiciel = logiciel && ESSAI.is_none();
++    RENDU_LOGICIEL.store(logiciel, Ordering::Relaxed);
++}
++
++/// Transition réellement utilisée.
++pub fn active() -> TransitionBureaux {
++    if RENDU_LOGICIEL.load(Ordering::Relaxed) {
++        return TransitionBureaux::Glissement;
++    }
++    match CHOIX.load(Ordering::Relaxed) {
++        1 => TransitionBureaux::Cube,
++        2 => TransitionBureaux::Vague,
++        3 => TransitionBureaux::Carrousel,
++        _ => TransitionBureaux::Glissement,
++    }
++}
++
++/// Durée d'un changement de bureau lancé au clavier.
++pub fn duree() -> Duration {
++    if let Some(duree) = *ESSAI {
++        return duree;
++    }
++    match active() {
++        TransitionBureaux::Glissement => Duration::from_millis(200),
++        TransitionBureaux::Cube | TransitionBureaux::Carrousel => Duration::from_millis(420),
++        TransitionBureaux::Vague => Duration::from_millis(460),
++    }
++}
++
++/// Matrice 3×3 rangée ligne par ligne.
++type Matrice = [[f64; 3]; 3];
++
++/// Ce que le shader doit savoir pour placer un bureau à l'écran.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct Face {
++    /// Passe d'un point de l'écran à un point du bureau.
++    ecran_vers_face: Matrice,
++    /// 1 = pleine lumière, 0 = noir.
++    pub lumiere: f32,
++    /// Arrondi des coins, de 0 (droit) à 1 (maximum).
++    pub arrondi: f32,
++    /// Pli de soie : largeur, fréquence et phase.
++    pub onde: [f32; 3],
++    /// Ordre d'affichage : la plus petite valeur est devant.
++    pub profondeur: f64,
++}
++
++impl Face {
++    /// Matrice au format attendu par OpenGL (colonne par colonne).
++    pub fn matrice_gl(&self) -> [f32; 9] {
++        let m = &self.ecran_vers_face;
++        let mut sortie = [0.0; 9];
++        for (ligne, valeurs) in m.iter().enumerate() {
++            for (colonne, valeur) in valeurs.iter().enumerate() {
++                sortie[colonne * 3 + ligne] = *valeur as f32;
++            }
++        }
++        sortie
++    }
++
++    /// Point du bureau visible en (x, y) de l'écran. Même calcul que le shader.
++    #[cfg(test)]
++    fn point(&self, x: f64, y: f64) -> Option<(f64, f64)> {
++        let [amplitude, frequence, phase] = self.onde.map(f64::from);
++        let x = x + amplitude * (y * frequence + phase).sin();
++        let m = &self.ecran_vers_face;
++        let ligne = |i: usize| m[i][0] * x + m[i][1] * y + m[i][2];
++        let w = ligne(2);
++        if w <= 0.0 {
++            return None;
++        }
++        let (u, v) = (ligne(0) / w, ligne(1) / w);
++        (u.abs() <= 1.0 + 1e-6 && v.abs() <= 1.0 + 1e-6).then_some((u, v))
++    }
++}
++
++fn determinant(m: &Matrice) -> f64 {
++    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
++        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
++        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
++}
++
++/// Inverse, ramenée à un signe tel que les points devant la caméra aient w > 0.
++fn inverser(m: &Matrice) -> Option<Matrice> {
++    let det = determinant(m);
++    if !det.is_finite() || det.abs() < 1e-9 {
++        return None;
++    }
++    let c = |a: usize, b: usize, c: usize, d: usize| m[a][b] * m[c][d] - m[a][d] * m[c][b];
++    let brut = [
++        [c(1, 1, 2, 2), -c(0, 1, 2, 2), c(0, 1, 1, 2)],
++        [-c(1, 0, 2, 2), c(0, 0, 2, 2), -c(0, 0, 1, 2)],
++        [c(1, 0, 2, 1), -c(0, 0, 2, 1), c(0, 0, 1, 1)],
++    ];
++    Some(brut.map(|ligne| ligne.map(|valeur| valeur / det)))
++}
++
++/// Projette un panneau de demi-largeur 1, centré en (x, 0, z) et tourné d'un
++/// `angle` autour de l'axe vertical. L'écran est le plan z = 0.
++fn panneau(x: f64, z: f64, angle: f64) -> Option<Matrice> {
++    let (sin, cos) = angle.sin_cos();
++    let recul = DISTANCE - z;
++    // Vu par l'arrière ou par la tranche : invisible.
++    if recul * cos - x * sin <= 1e-3 {
++        return None;
++    }
++    // Le bord le plus proche doit rester devant la caméra.
++    if recul - sin.abs() <= 1e-3 {
++        return None;
++    }
++    inverser(&[
++        [DISTANCE * cos, 0.0, DISTANCE * x],
++        [0.0, DISTANCE, 0.0],
++        [sin, 0.0, recul],
++    ])
++}
++
++/// Position des deux bureaux à un instant donné.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct Scene {
++    pub precedent: Option<Face>,
++    pub courant: Option<Face>,
++    /// Lissage : 0 à l'arrêt, 1 pendant le mouvement.
++    pub finesse: f32,
++}
++
++/// Calcule la scène. `avancement` va de 0 (ancien bureau) à 1 (nouveau bureau).
++/// `en_avant` indique que le nouveau bureau arrive par la droite (ou par le bas).
++pub fn scene(transition: TransitionBureaux, avancement: f64, en_avant: bool) -> Scene {
++    let p = if avancement.is_finite() {
++        avancement.clamp(0.0, 1.0)
++    } else {
++        1.0
++    };
++    let sens = if en_avant { 1.0 } else { -1.0 };
++    // Place de chaque bureau : 0 = au centre, ±1 = un bureau plus loin.
++    let (place_precedent, place_courant) = (-p * sens, (1.0 - p) * sens);
++    let milieu = if p <= 0.0 || p >= 1.0 {
++        0.0
++    } else {
++        (PI * p).sin()
++    };
++    let face = |place: f64| match transition {
++        TransitionBureaux::Cube => face_cube(place, milieu),
++        TransitionBureaux::Carrousel => face_carrousel(place, milieu),
++        TransitionBureaux::Vague => face_vague(place, p, milieu, sens),
++        TransitionBureaux::Glissement => face_vague(place, p, 0.0, sens),
++    };
++    Scene {
++        precedent: face(place_precedent),
++        courant: face(place_courant),
++        finesse: (milieu * 6.0).min(1.0) as f32,
++    }
++}
++
++fn face_cube(place: f64, milieu: f64) -> Option<Face> {
++    let angle = place * FRAC_PI_2;
++    // Le cube recule un peu en tournant pour que son arête ne sorte pas de l'écran.
++    let centre = -1.0 - 0.62 * milieu;
++    let (sin, cos) = angle.sin_cos();
++    let z = centre + cos;
++    Some(Face {
++        ecran_vers_face: panneau(sin, z, angle)?,
++        lumiere: (0.42 + 0.58 * cos.max(0.0)) as f32,
++        arrondi: 0.0,
++        onde: [0.0; 3],
++        profondeur: -z,
++    })
++}
++
++fn face_carrousel(place: f64, milieu: f64) -> Option<Face> {
++    // Les bureaux deviennent des cartes posées sur un grand manège.
++    let recul = 0.85 * milieu;
++    let angle = -place * 0.62 * milieu;
++    let x = place * (2.0 + 0.30 * milieu);
++    let z = -recul - 0.55 * place.abs() * milieu;
++    Some(Face {
++        ecran_vers_face: panneau(x, z, angle)?,
++        lumiere: (1.0 - 0.30 * place.abs() * milieu) as f32,
++        arrondi: milieu as f32,
++        onde: [0.0; 3],
++        profondeur: -z,
++    })
++}
++
++fn face_vague(place: f64, avancement: f64, milieu: f64, sens: f64) -> Option<Face> {
++    Some(Face {
++        ecran_vers_face: [[1.0, 0.0, -2.0 * place], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
++        lumiere: 1.0,
++        arrondi: 0.0,
++        onde: [
++            (AMPLITUDE_VAGUE * milieu) as f32,
++            2.6,
++            (sens * avancement * PI * 1.5) as f32,
++        ],
++        profondeur: place.abs(),
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use TransitionBureaux::*;
++
++    const TOUTES: [TransitionBureaux; 4] = [Glissement, Cube, Vague, Carrousel];
++
++    fn proche(a: (f64, f64), b: (f64, f64)) -> bool {
++        (a.0 - b.0).abs() < 1e-5 && (a.1 - b.1).abs() < 1e-5
++    }
++
++    fn etapes() -> impl Iterator<Item = f64> {
++        (0..=200).map(|i| f64::from(i) / 200.0)
++    }
++
++    #[test]
++    fn debut_et_fin_sont_exactement_le_bureau_plein_ecran() {
++        for transition in TOUTES {
++            for en_avant in [true, false] {
++                let debut = scene(transition, 0.0, en_avant).precedent.unwrap();
++                let fin = scene(transition, 1.0, en_avant).courant.unwrap();
++                for face in [debut, fin] {
++                    for point in [(0.0, 0.0), (1.0, 1.0), (-1.0, 0.5), (0.3, -1.0)] {
++                        let vu = face.point(point.0, point.1).unwrap();
++                        assert!(proche(vu, point), "{transition:?} {point:?} {vu:?}");
++                    }
++                    assert!((face.lumiere - 1.0).abs() < 1e-6);
++                    assert_eq!(face.arrondi, 0.0);
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn aucune_valeur_invalide_a_aucun_moment() {
++        for transition in TOUTES {
++            for en_avant in [true, false] {
++                for p in etapes() {
++                    let s = scene(transition, p, en_avant);
++                    assert!(s.precedent.is_some() || s.courant.is_some());
++                    for face in [s.precedent, s.courant].into_iter().flatten() {
++                        assert!(face.matrice_gl().iter().all(|v| v.is_finite()));
++                        assert!((0.0..=1.0).contains(&face.lumiere));
++                        assert!((0.0..=1.0).contains(&face.arrondi));
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn avancement_hors_limites_ne_casse_rien() {
++        for transition in TOUTES {
++            for p in [-3.0, 7.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
++                let s = scene(transition, p, true);
++                assert!(s.precedent.is_some() || s.courant.is_some());
++            }
++        }
++    }
++
++    #[test]
++    fn la_vague_ne_laisse_jamais_voir_de_vide() {
++        for transition in [Vague, Glissement] {
++            for en_avant in [true, false] {
++                for p in etapes() {
++                    let s = scene(transition, p, en_avant);
++                    for ix in -20..=20 {
++                        for iy in -20..=20 {
++                            let (x, y) = (f64::from(ix) / 20.0, f64::from(iy) / 20.0);
++                            let couvert = [s.precedent, s.courant]
++                                .into_iter()
++                                .flatten()
++                                .any(|face| face.point(x, y).is_some());
++                            assert!(couvert, "trou en {x},{y} à {p} ({transition:?})");
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn les_faces_du_cube_se_touchent_sans_se_chevaucher() {
++        for p in etapes().filter(|p| (0.05..=0.95).contains(p)) {
++            let s = scene(Cube, p, true);
++            let (Some(a), Some(b)) = (s.precedent, s.courant) else {
++                continue;
++            };
++            let mut arete = 0;
++            for i in 0..4000 {
++                let x = -1.0 + f64::from(i) / 2000.0;
++                let (gauche, droite) = (a.point(x, 0.0), b.point(x, 0.0));
++                if let (Some(g), Some(d)) = (gauche, droite) {
++                    // Seule l'arête elle-même appartient aux deux faces.
++                    let bord = g.0.abs() > 0.9999 && d.0.abs() > 0.9999;
++                    assert!(bord, "chevauchement à {p}");
++                }
++                if gauche.is_some() && b.point(x + 0.0012, 0.0).is_some() {
++                    arete += 1;
++                }
++            }
++            assert!(arete >= 1, "arête ouverte à {p}");
++        }
++    }
++
++    #[test]
++    fn le_cube_tient_dans_l_ecran_en_hauteur() {
++        // À mi-parcours, on doit voir du fond au-dessus de l'arête la plus proche.
++        let s = scene(Cube, 0.5, true);
++        assert!(s.precedent.unwrap().point(0.0, 0.999).is_none());
++        assert!(s.courant.unwrap().point(0.0, 0.999).is_none());
++    }
++
++    #[test]
++    fn avant_et_arriere_sont_symetriques() {
++        for transition in [Cube, Carrousel, Glissement] {
++            for p in etapes() {
++                let a = scene(transition, p, true);
++                let b = scene(transition, p, false);
++                for (droite, gauche) in [(a.precedent, b.precedent), (a.courant, b.courant)] {
++                    for x in [-0.8, -0.3, 0.0, 0.4, 0.9] {
++                        let vu = droite.and_then(|f| f.point(x, 0.2));
++                        let miroir = gauche.and_then(|f| f.point(-x, 0.2));
++                        match (vu, miroir) {
++                            (Some(vu), Some(m)) => assert!(proche(vu, (-m.0, m.1))),
++                            (None, None) => {}
++                            // Point pile sur un bord : l'arrondi peut trancher autrement.
++                            (Some(vu), None) | (None, Some(vu)) => {
++                                assert!(vu.0.abs() > 0.999 || vu.1.abs() > 0.999)
++                            }
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn le_mouvement_est_continu() {
++        // Le centre de l'écran ne doit jamais sauter d'une image à l'autre.
++        for transition in TOUTES {
++            let mut avant: Option<f64> = None;
++            for i in 0..=2000 {
++                let p = f64::from(i) / 2000.0;
++                let vu = scene(transition, p, true)
++                    .precedent
++                    .and_then(|f| f.point(0.0, 0.0))
++                    .map(|q| q.0);
++                if let (Some(a), Some(b)) = (avant, vu) {
++                    assert!((a - b).abs() < 0.02, "{transition:?} saute à {p}");
++                }
++                avant = vu;
++            }
++        }
++    }
++
++    #[test]
++    fn le_nouveau_bureau_arrive_du_bon_cote() {
++        for transition in TOUTES {
++            let face = scene(transition, 0.4, true).courant.unwrap();
++            let droite = (0..=100).any(|i| face.point(f64::from(i) / 100.0, 0.0).is_some());
++            let gauche = (1..=100).any(|i| face.point(-f64::from(i) / 100.0, 0.0).is_some());
++            assert!(droite && !gauche, "{transition:?}");
++        }
++    }
++
++    #[test]
++    fn un_rendu_logiciel_desactive_la_3d() {
++        choisir(Cube);
++        assert_eq!(active(), Cube);
++        signaler_rendu_logiciel(true);
++        assert_eq!(active(), Glissement);
++        signaler_rendu_logiciel(false);
++        choisir(Glissement);
++        assert_eq!(duree(), Duration::from_millis(200));
++    }
++}
+diff --git a/src/config/key_bindings.rs b/src/config/key_bindings.rs
+index 006f1d3..b156777 100644
+--- a/src/config/key_bindings.rs
++++ b/src/config/key_bindings.rs
+@@ -14,6 +14,8 @@ pub enum Action {
+ // Behaviors which are internally defined and emitted.
+ pub enum PrivateAction {
+     Escape,
++    /// Seda OS : touche pressée pendant la vue d'ensemble
++    Vue(crate::shell::seda_vue::Demande),
+     Resizing(
+         shortcuts::action::ResizeDirection,
+         shortcuts::action::ResizeEdge,
+diff --git a/src/config/mod.rs b/src/config/mod.rs
+index 4d47576..2cf9fae 100644
+--- a/src/config/mod.rs
++++ b/src/config/mod.rs
+@@ -55,7 +55,7 @@ use cosmic_comp_config::{
+     output::comp::{
+         OutputConfig, OutputInfo, OutputState, OutputsConfig, TransformDef, load_outputs,
+     },
+-    workspace::WorkspaceConfig,
++    workspace::{ActionSuper, AlternanceFenetres, TransitionBureaux, WorkspaceConfig},
+ };
+ pub use key_bindings::{Action, PrivateAction};
+ use types::WlXkbConfig;
+@@ -204,6 +204,8 @@ impl Config {
+             }
+         }
+ 
++        crate::backend::render::transition::choisir(cosmic_comp_config.seda_transition);
++
+         // Listen for updates to the toolkit config
+         if let Ok(tk_config) = cosmic_config::Config::new("com.system76.CosmicTk", 1) {
+             fn handle_new_toolkit_config(config: CosmicTk, state: &mut State) {
+@@ -938,6 +940,19 @@ fn config_changed(config: cosmic_config::Config, keys: Vec<String>, state: &mut
+                     state.common.update_config();
+                 }
+             }
++            "seda_transition" => {
++                let new = get_config::<TransitionBureaux>(&config, "seda_transition");
++                state.common.config.cosmic_conf.seda_transition = new;
++                crate::backend::render::transition::choisir(new);
++            }
++            "seda_alternance" => {
++                state.common.config.cosmic_conf.seda_alternance =
++                    get_config::<AlternanceFenetres>(&config, "seda_alternance");
++            }
++            "seda_super" => {
++                state.common.config.cosmic_conf.seda_super =
++                    get_config::<ActionSuper>(&config, "seda_super");
++            }
+             "descale_xwayland" => {
+                 let new = get_config::<XwaylandDescaling>(&config, "descale_xwayland");
+                 if new != state.common.config.cosmic_conf.descale_xwayland {
+diff --git a/src/input/actions.rs b/src/input/actions.rs
+index 6015ff8..41b2bb7 100644
+--- a/src/input/actions.rs
++++ b/src/input/actions.rs
+@@ -8,13 +8,17 @@ use crate::{
+         WorkspaceDelta,
+         focus::{FocusTarget, target::KeyboardFocusTarget},
+         layout::tiling::SwapWindowGrab,
++        seda_vue::Genre,
+     },
+     utils::prelude::*,
+     wayland::{
+         handlers::xdg_activation::ActivationContext, protocols::workspace::WorkspaceUpdateGuard,
+     },
+ };
+-use cosmic_comp_config::{TileBehavior, workspace::WorkspaceLayout};
++use cosmic_comp_config::{
++    TileBehavior,
++    workspace::{ActionSuper, WorkspaceLayout},
++};
+ use cosmic_config::ConfigSet;
+ use cosmic_settings_config::shortcuts;
+ use cosmic_settings_config::shortcuts::action::{Direction, FocusDirection};
+@@ -98,6 +102,8 @@ impl State {
+                 }
+             }
+ 
++            Action::Private(PrivateAction::Vue(demande)) => self.vue_demande(seat, demande),
++
+             Action::Private(PrivateAction::Resizing(direction, edge, state)) => {
+                 if state == shortcuts::State::Pressed {
+                     self.common
+@@ -1042,6 +1048,27 @@ impl State {
+ 
+             // Gets the configured command for a given system action.
+             Action::System(system) => {
++                // Seda OS : vues dessinées par le compositeur, si la personne les a choisies.
++                let conf = &self.common.config.cosmic_conf;
++                let vue = match system {
++                    shortcuts::action::System::WindowSwitcher => {
++                        Genre::alternance(conf.seda_alternance).map(|g| (g, 1))
++                    }
++                    shortcuts::action::System::WindowSwitcherPrevious => {
++                        Genre::alternance(conf.seda_alternance).map(|g| (g, -1))
++                    }
++                    shortcuts::action::System::Launcher
++                        if pattern.key.is_none() && conf.seda_super == ActionSuper::Fenetres =>
++                    {
++                        Some((Genre::Ensemble, 0))
++                    }
++                    _ => None,
++                };
++                if let Some((genre, pas)) = vue
++                    && self.vue_ouvrir(seat, genre, pas)
++                {
++                    return;
++                }
+                 if let Some(command) = self.common.config.system_actions.get(&system) {
+                     self.spawn_command(command.clone());
+                 }
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index 496fa07..689d381 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -17,6 +17,7 @@ use crate::{
+         tablet_emu::PointerEmulationGrab,
+     },
+     shell::{
++        seda_vue,
+         ModalBehavior, SeatExt, Trigger,
+         focus::{
+             Stage, render_input_order,
+@@ -1512,6 +1513,21 @@ impl State {
+                             transform_output_mapped_position(&output, &event, shell.zoom_state());
+                         (output, position)
+                     };
++                    // Seda OS : toucher une fenêtre de la vue d'ensemble la choisit.
++                    let mut shell = shell;
++                    if let Some(vue) = shell.vue.as_mut().filter(|v| v.ouverte()) {
++                        let point = position.to_local(&vue.output).as_logical();
++                        let demande = match vue.sous(point) {
++                            Some(i) => {
++                                vue.choisir(i);
++                                seda_vue::Demande::Valider
++                            }
++                            None => seda_vue::Demande::Fermer,
++                        };
++                        std::mem::drop(shell);
++                        self.vue_demande(&seat, demande);
++                        return;
++                    }
+                     let under = State::surface_under(position, &output, &shell)
+                         .map(|(target, pos)| (target, pos.as_logical()));
+                     let focus_target = State::element_under(position, &output, &shell, &seat);
+@@ -2396,6 +2412,30 @@ impl State {
+             a11y_keyboard_monitor.key_event(modifiers, &handle, key_state);
+         }
+ 
++        // Seda OS : la vue d'ensemble garde le clavier pour elle.
++        if let Some(vue) = shell.vue.as_ref().filter(|v| v.ouverte())
++            && shell.session_lock.is_none()
++        {
++            let genre = vue.genre;
++            let demande = seda_vue::touche(genre, handle.modified_sym(), key_state, modifiers);
++            if let Some(demande) = demande {
++                if key_state == KeyState::Pressed {
++                    seat.supressed_keys().add(backend_id, &handle, None);
++                    seat.modifiers_shortcut_queue().clear(backend_id);
++                }
++                return FilterResult::Intercept(Some((
++                    Action::Private(PrivateAction::Vue(demande)),
++                    shortcuts::Binding {
++                        modifiers: cosmic_modifiers_from_smithay(*modifiers),
++                        keycode: None,
++                        // Relâcher Alt doit aussi parvenir à la fenêtre, voir plus haut.
++                        key: (key_state == KeyState::Pressed).then(|| handle.modified_sym()),
++                        description: None,
++                    },
++                )));
++            }
++        }
++
+         // Leave move overview mode, if any modifier was released
+         if let Some(Trigger::KeyboardMove(action_modifiers)) =
+             shell.overview_mode().0.active_trigger()
+diff --git a/src/shell/focus/mod.rs b/src/shell/focus/mod.rs
+index 1276887..94535ec 100644
+--- a/src/shell/focus/mod.rs
++++ b/src/shell/focus/mod.rs
+@@ -30,7 +30,7 @@ use std::{borrow::Cow, hash::Hash, mem, sync::Mutex};
+ 
+ use tracing::{debug, trace};
+ 
+-pub use self::order::{Stage, render_input_order};
++pub use self::order::{Stage, render_input_order, workspace_progress};
+ use self::target::{KeyboardFocusTarget, WindowGroup};
+ 
+ use super::{SeatExt, grabs::SeatMoveGrabState, layout::floating::FloatingLayout};
+@@ -288,6 +288,11 @@ impl Shell {
+             return;
+         }
+ 
++        self.fenetre_utilisee(match &target {
++            FocusTarget::Window(mapped) => mapped.active_window(),
++            FocusTarget::Fullscreen(surface) => surface.clone(),
++        });
++
+         // update FocusStack and notify layouts about new focus (if any window)
+         let workspace = target
+             .wl_surface()
+diff --git a/src/shell/focus/order.rs b/src/shell/focus/order.rs
+index 937fa31..65d6e2e 100644
+--- a/src/shell/focus/order.rs
++++ b/src/shell/focus/order.rs
+@@ -11,11 +11,10 @@ use smithay::{
+ };
+ 
+ use crate::{
+-    backend::render::ElementFilter,
++    backend::render::{ElementFilter, transition},
+     shell::{
+-        SeatExt, Shell, Workspace, WorkspaceDelta,
+-        focus::target::KeyboardFocusTarget,
+-        layout::{floating::FloatingLayout, tiling::ANIMATION_DURATION},
++        SeatExt, Shell, Workspace, WorkspaceDelta, focus::target::KeyboardFocusTarget,
++        layout::floating::FloatingLayout,
+     },
+     utils::{
+         geometry::*,
+@@ -55,6 +54,38 @@ pub enum Stage<'a> {
+     },
+ }
+ 
++/// Sens et avancement (de 0 à 1) d'un changement de bureau.
++pub fn workspace_progress(
++    delta: &WorkspaceDelta,
++    previous_idx: usize,
++    current_idx: usize,
++) -> (bool, f32) {
++    match delta {
++        WorkspaceDelta::Shortcut(st) => (
++            previous_idx < current_idx,
++            ease(
++                EaseInOutCubic,
++                0.0,
++                1.0,
++                Instant::now().duration_since(*st).as_millis() as f32
++                    / transition::duree().as_millis() as f32,
++            ),
++        ),
++        WorkspaceDelta::Gesture {
++            percentage,
++            forward,
++        } => (*forward, *percentage as f32),
++        WorkspaceDelta::GestureEnd {
++            start,
++            spring,
++            forward,
++        } => (
++            *forward,
++            (spring.value_at(Instant::now().duration_since(*start)) as f32).clamp(0.0, 1.0),
++        ),
++    }
++}
++
+ pub fn render_input_order<R: Default + 'static>(
+     shell: &Shell,
+     output: &Output,
+@@ -229,7 +260,12 @@ fn render_input_order_internal<R: 'static>(
+     } else {
+         focus_stack_is_valid_fullscreen && !overview_is_open
+     };
+-    let has_fullscreen = fullscreen.is_some() && !overview_is_open;
++    // Seda OS : fond d'écran et barres restent visibles derrière la vue des fenêtres.
++    let vue_ouverte = shell
++        .vue
++        .as_ref()
++        .is_some_and(|v| v.output == *output && v.visible());
++    let has_fullscreen = fullscreen.is_some() && !overview_is_open && !vue_ouverte;
+ 
+     let (previous, current_offset) = match previous.as_ref() {
+         Some((previous, previous_idx, start)) => {
+@@ -240,30 +276,7 @@ fn render_input_order_internal<R: 'static>(
+             };
+             let has_fullscreen = workspace.get_fullscreen(seat).is_some();
+ 
+-            let (forward, percentage) = match start {
+-                WorkspaceDelta::Shortcut(st) => (
+-                    *previous_idx < current.1,
+-                    ease(
+-                        EaseInOutCubic,
+-                        0.0,
+-                        1.0,
+-                        Instant::now().duration_since(*st).as_millis() as f32
+-                            / ANIMATION_DURATION.as_millis() as f32,
+-                    ),
+-                ),
+-                WorkspaceDelta::Gesture {
+-                    percentage: prog,
+-                    forward,
+-                } => (*forward, *prog as f32),
+-                WorkspaceDelta::GestureEnd {
+-                    start,
+-                    spring,
+-                    forward,
+-                } => (
+-                    *forward,
+-                    (spring.value_at(Instant::now().duration_since(*start)) as f32).clamp(0.0, 1.0),
+-                ),
+-            };
++            let (forward, percentage) = workspace_progress(start, *previous_idx, current.1);
+ 
+             let offset = Point::<i32, Logical>::from(match (layout, forward) {
+                 (WorkspaceLayout::Vertical, true) => {
+diff --git a/src/shell/grabs/mod.rs b/src/shell/grabs/mod.rs
+index f7308c3..2761eb5 100644
+--- a/src/shell/grabs/mod.rs
++++ b/src/shell/grabs/mod.rs
+@@ -120,6 +120,8 @@ pub use self::menu::*;
+ mod moving;
+ pub use self::moving::SeatMoveGrabState;
+ mod delay;
++mod seda_vue;
++pub use self::seda_vue::VueGrab;
+ 
+ bitflags::bitflags! {
+     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+diff --git a/src/shell/grabs/seda_vue.rs b/src/shell/grabs/seda_vue.rs
+new file mode 100644
+index 0000000..7240f30
+--- /dev/null
++++ b/src/shell/grabs/seda_vue.rs
+@@ -0,0 +1,214 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Seda OS : souris pendant la vue d'ensemble. Aucune fenêtre ne reçoit les clics.
++
++use smithay::{
++    backend::input::ButtonState,
++    input::{
++        Seat,
++        pointer::{
++            AxisFrame as PointerAxisFrame, ButtonEvent as PointerButtonEvent,
++            GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent,
++            GesturePinchEndEvent, GesturePinchUpdateEvent, GestureSwipeBeginEvent,
++            GestureSwipeEndEvent, GestureSwipeUpdateEvent, GrabStartData as PointerGrabStartData,
++            MotionEvent as PointerMotionEvent, PointerGrab, PointerInnerHandle,
++            RelativeMotionEvent,
++        },
++    },
++    utils::{Logical, Point},
++};
++
++use crate::{
++    shell::{
++        focus::target::PointerFocusTarget,
++        seda_vue::{Demande, Vue},
++    },
++    state::State,
++    utils::prelude::*,
++};
++
++const GAUCHE: u32 = 0x110;
++const MILIEU: u32 = 0x112;
++
++pub struct VueGrab {
++    start_data: PointerGrabStartData<State>,
++    seat: Seat<State>,
++    /// Le choix ne suit la souris qu'une fois qu'elle a vraiment bougé.
++    bouge: bool,
++}
++
++impl VueGrab {
++    pub fn new(start_data: PointerGrabStartData<State>, seat: Seat<State>) -> Self {
++        Self { start_data, seat, bouge: false }
++    }
++
++    /// Fenêtre de la vue sous ce point du bureau.
++    fn sous(vue: &Vue, point: Point<f64, Logical>) -> Option<usize> {
++        vue.sous(point.as_global().to_local(&vue.output).as_logical())
++    }
++}
++
++impl PointerGrab<State> for VueGrab {
++    fn motion(
++        &mut self,
++        state: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        _focus: Option<(PointerFocusTarget, Point<f64, Logical>)>,
++        event: &PointerMotionEvent,
++    ) {
++        handle.motion(state, None, event);
++        let depart = self.start_data.location;
++        let (dx, dy) = (event.location.x - depart.x, event.location.y - depart.y);
++        self.bouge |= dx.hypot(dy) > 8.0;
++        if !self.bouge {
++            return;
++        }
++        let mut shell = state.common.shell.write();
++        let sous = shell.vue.as_ref().filter(|v| v.suit_la_souris()).and_then(|v| Self::sous(v, event.location));
++        if let (Some(i), Some(vue)) = (sous, shell.vue.as_mut()) {
++            vue.choisir(i);
++        }
++    }
++
++    fn relative_motion(
++        &mut self,
++        state: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        _focus: Option<(PointerFocusTarget, Point<f64, Logical>)>,
++        event: &RelativeMotionEvent,
++    ) {
++        handle.relative_motion(state, None, event);
++    }
++
++    fn button(
++        &mut self,
++        state: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &PointerButtonEvent,
++    ) {
++        if event.state != ButtonState::Pressed {
++            return;
++        }
++        let lieu = handle.current_location();
++        let mut shell = state.common.shell.write();
++        let sous = shell
++            .vue
++            .as_ref()
++            .filter(|v| v.ouverte())
++            .and_then(|v| Self::sous(v, lieu));
++        let demande = match (sous, event.button) {
++            (Some(i), GAUCHE) => {
++                if let Some(vue) = shell.vue.as_mut() {
++                    vue.choisir(i);
++                }
++                Demande::Valider
++            }
++            (Some(i), MILIEU) => {
++                if let Some(f) = shell.vue.as_ref().and_then(|v| v.fenetre(i)) {
++                    f.close();
++                }
++                return;
++            }
++            (Some(_), _) => return,
++            (None, _) => Demande::Fermer,
++        };
++        drop(shell);
++        // Pas ici : le pointeur est encore occupé par ce clic.
++        let seat = self.seat.clone();
++        state
++            .common
++            .event_loop_handle
++            .insert_idle(move |state| state.vue_demande(&seat, demande));
++    }
++
++    fn axis(
++        &mut self,
++        state: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        details: PointerAxisFrame,
++    ) {
++        handle.axis(state, details);
++    }
++
++    fn frame(&mut self, data: &mut State, handle: &mut PointerInnerHandle<'_, State>) {
++        handle.frame(data)
++    }
++
++    fn gesture_swipe_begin(
++        &mut self,
++        data: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &GestureSwipeBeginEvent,
++    ) {
++        handle.gesture_swipe_begin(data, event)
++    }
++
++    fn gesture_swipe_update(
++        &mut self,
++        data: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &GestureSwipeUpdateEvent,
++    ) {
++        handle.gesture_swipe_update(data, event)
++    }
++
++    fn gesture_swipe_end(
++        &mut self,
++        data: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &GestureSwipeEndEvent,
++    ) {
++        handle.gesture_swipe_end(data, event)
++    }
++
++    fn gesture_pinch_begin(
++        &mut self,
++        data: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &GesturePinchBeginEvent,
++    ) {
++        handle.gesture_pinch_begin(data, event)
++    }
++
++    fn gesture_pinch_update(
++        &mut self,
++        data: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &GesturePinchUpdateEvent,
++    ) {
++        handle.gesture_pinch_update(data, event)
++    }
++
++    fn gesture_pinch_end(
++        &mut self,
++        data: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &GesturePinchEndEvent,
++    ) {
++        handle.gesture_pinch_end(data, event)
++    }
++
++    fn gesture_hold_begin(
++        &mut self,
++        data: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &GestureHoldBeginEvent,
++    ) {
++        handle.gesture_hold_begin(data, event)
++    }
++
++    fn gesture_hold_end(
++        &mut self,
++        data: &mut State,
++        handle: &mut PointerInnerHandle<'_, State>,
++        event: &GestureHoldEndEvent,
++    ) {
++        handle.gesture_hold_end(data, event)
++    }
++
++    fn start_data(&self) -> &PointerGrabStartData<State> {
++        &self.start_data
++    }
++
++    fn unset(&mut self, _data: &mut State) {}
++}
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
+index be53df4..047e61f 100644
+--- a/src/shell/mod.rs
++++ b/src/shell/mod.rs
+@@ -102,6 +102,7 @@ pub mod focus;
+ pub mod grabs;
+ pub mod layout;
+ mod seats;
++pub mod seda_vue;
+ mod workspace;
+ pub mod zoom;
+ pub use self::element::{CosmicMapped, CosmicMappedRenderElement, CosmicSurface};
+@@ -310,6 +311,10 @@ pub struct Shell {
+     )>,
+     resize_indicator: Option<ResizeIndicator>,
+     zoom_state: Option<ZoomState>,
++    /// Seda OS : vue d'ensemble ou Alt+Tab en cours
++    pub vue: Option<seda_vue::Vue>,
++    /// Seda OS : fenêtres, de la plus récente à la plus ancienne
++    pub recentes: Vec<CosmicSurface>,
+     appearance_conf: AppearanceConfig,
+     tiling_exceptions: TilingExceptions,
+     pending_focus_overrides: Vec<PendingFocusOverride>,
+@@ -623,8 +628,8 @@ impl WorkspaceSet {
+         if let Some((_, start)) = self.previously_active {
+             match start {
+                 WorkspaceDelta::Shortcut(st) => {
+-                    if Instant::now().duration_since(st).as_millis() as f32
+-                        >= ANIMATION_DURATION.as_millis() as f32
++                    if Instant::now().duration_since(st)
++                        >= crate::backend::render::transition::duree()
+                     {
+                         self.previously_active = None;
+                     }
+@@ -1755,6 +1760,8 @@ impl Shell {
+             resize_indicator: None,
+             appearance_conf: config.cosmic_conf.appearance_settings,
+             zoom_state: None,
++            vue: None,
++            recentes: Vec::new(),
+             tiling_exceptions,
+             pending_focus_overrides: Vec::new(),
+ 
+@@ -2449,9 +2456,11 @@ impl Shell {
+                     .get::<crate::backend::render::cursor::CursorState>()
+                     .is_some_and(|state| state.lock().unwrap().is_magnifying())
+             })
++            || self.vue.as_ref().is_some_and(seda_vue::Vue::animation_en_cours)
+     }
+ 
+     pub fn update_animations(&mut self) -> HashMap<ClientId, Client> {
++        self.ranger_la_vue();
+         let mut clients = HashMap::new();
+         for set in self.workspaces.sets.values_mut() {
+             set.sticky_layer.update_animation_state();
+diff --git a/src/shell/seda_vue.rs b/src/shell/seda_vue.rs
+new file mode 100644
+index 0000000..5baac64
+--- /dev/null
++++ b/src/shell/seda_vue.rs
+@@ -0,0 +1,909 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Seda OS : vue d'ensemble des fenêtres (touche Super) et Alt+Tab visuel.
++//!
++//! Les fenêtres sont montrées en direct : ce sont les vraies, réduites et déplacées par
++//! la carte graphique. La vue vit dans [`Shell`](super::Shell) et disparaît d'elle-même.
++
++use std::time::{Duration, Instant};
++
++use calloop::LoopHandle;
++use cosmic::{
++    iced::{
++        Alignment,
++        core::{Background, Border, Color, Length, text::Wrapping},
++    },
++    theme,
++    widget::{self, icon, text},
++};
++use cosmic_comp_config::workspace::AlternanceFenetres;
++use keyframe::{ease, functions::EaseOutCubic};
++use smithay::{
++    backend::{
++        input::{InputTime, KeyState},
++        renderer::element::Id,
++    },
++    desktop::{layer_map_for_output, space::SpaceElement},
++    input::{
++        Seat,
++        keyboard::{Keysym, ModifiersState},
++        pointer::{Focus, GrabStartData},
++    },
++    output::Output,
++    utils::{IsAlive, Logical, Point, Rectangle, SERIAL_COUNTER, Size},
++};
++
++use crate::{
++    shell::{CosmicSurface, MinimizedWindow, Shell, element::CosmicMapped, grabs::VueGrab},
++    state::State,
++    utils::{
++        iced::{IcedElement, Program},
++        prelude::*,
++    },
++    wayland::protocols::toplevel_management::ToplevelManagementHandler,
++};
++
++const DUREE: Duration = Duration::from_millis(280);
++const DUREE_CHOIX: Duration = Duration::from_millis(190);
++/// Un Alt+Tab très bref change de fenêtre sans rien afficher.
++const DELAI: Duration = Duration::from_millis(110);
++pub const ETIQUETTE: (i32, i32) = (220, 84);
++/// L'icône chevauche le bas de la fenêtre.
++const CHEVAUCHEMENT: f64 = 26.0;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Genre {
++    /// Touche Super : toutes les fenêtres, à choisir à la souris ou au clavier.
++    Ensemble,
++    Cartes,
++    Carrousel,
++    Grille,
++}
++
++impl Genre {
++    /// `None` : la liste d'origine de COSMIC.
++    pub fn alternance(choix: AlternanceFenetres) -> Option<Self> {
++        match choix {
++            AlternanceFenetres::Cartes => Some(Self::Cartes),
++            AlternanceFenetres::Carrousel => Some(Self::Carrousel),
++            AlternanceFenetres::Grille => Some(Self::Grille),
++            AlternanceFenetres::Liste => None,
++        }
++    }
++
++    /// Les fenêtres défilent-elles quand on change de choix ?
++    fn defile(self) -> bool {
++        matches!(self, Self::Cartes | Self::Carrousel)
++    }
++}
++
++/// Ce que demande une touche pendant que la vue est ouverte.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Demande {
++    Avancer(i32),
++    Ligne(i32),
++    Valider,
++    Fermer,
++    /// Une lettre : la personne cherche quelque chose.
++    Rechercher,
++}
++
++/// Traduit une touche. `None` : elle suit son chemin normal (Super, volume, autres raccourcis).
++pub fn touche(
++    genre: Genre,
++    sym: Keysym,
++    etat: KeyState,
++    mods: &ModifiersState,
++) -> Option<Demande> {
++    let tenu = mods.alt || mods.logo || mods.ctrl;
++    if etat == KeyState::Released {
++        // Alt+Tab : la fenêtre s'ouvre quand on relâche Alt (ou Super).
++        return (genre != Genre::Ensemble && !mods.alt && !mods.logo).then_some(Demande::Valider);
++    }
++    match sym {
++        Keysym::Escape => Some(Demande::Fermer),
++        Keysym::Tab if mods.shift => Some(Demande::Avancer(-1)),
++        Keysym::Tab => Some(Demande::Avancer(1)),
++        Keysym::ISO_Left_Tab | Keysym::Left => Some(Demande::Avancer(-1)),
++        Keysym::Right => Some(Demande::Avancer(1)),
++        Keysym::Up => Some(Demande::Ligne(-1)),
++        Keysym::Down => Some(Demande::Ligne(1)),
++        Keysym::Return | Keysym::KP_Enter => Some(Demande::Valider),
++        Keysym::space if !tenu => Some(Demande::Valider),
++        _ if !tenu && sym.key_char().is_some_and(|c| !c.is_control()) => Some(Demande::Rechercher),
++        _ => None,
++    }
++}
++
++type Cadre = Rectangle<f64, Logical>;
++
++/// Place d'une fenêtre à l'écran.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Place {
++    pub cadre: Cadre,
++    pub opacite: f32,
++    /// Du fond (petit) vers l'avant (grand).
++    pub profondeur: f64,
++}
++
++impl Place {
++    fn vers(self, autre: Self, t: f64) -> Self {
++        let m = |a: f64, b: f64| a + (b - a) * t;
++        Self {
++            cadre: Rectangle::new(
++                (m(self.cadre.loc.x, autre.cadre.loc.x), m(self.cadre.loc.y, autre.cadre.loc.y)).into(),
++                (m(self.cadre.size.w, autre.cadre.size.w), m(self.cadre.size.h, autre.cadre.size.h)).into(),
++            ),
++            opacite: m(self.opacite as f64, autre.opacite as f64) as f32,
++            profondeur: autre.profondeur,
++        }
++    }
++}
++
++fn taille_sure(t: Size<i32, Logical>) -> (f64, f64) {
++    ((t.w as f64).max(80.0), (t.h as f64).max(60.0))
++}
++
++/// Range les fenêtres sur plusieurs lignes, toutes à la même échelle, le plus grand possible.
++pub fn grille(tailles: &[Size<i32, Logical>], zone: Cadre, maximum: f64) -> Vec<Cadre> {
++    let n = tailles.len();
++    if n == 0 || zone.size.w < 1.0 || zone.size.h < 1.0 {
++        return vec![Rectangle::default(); n];
++    }
++    let ecart = (zone.size.w * 0.022).clamp(12.0, 48.0);
++    // Sous chaque fenêtre : la moitié de l'icône et le titre.
++    let dessous = ETIQUETTE.1 as f64 - CHEVAUCHEMENT;
++    let t: Vec<_> = tailles.iter().map(|t| taille_sure(*t)).collect();
++
++    let decouper = |lignes: usize| -> Vec<std::ops::Range<usize>> {
++        let total: f64 = t.iter().map(|t| t.0).sum();
++        let (mut v, mut debut, mut somme) = (Vec::with_capacity(lignes), 0, 0.0);
++        for (i, (l, _)) in t.iter().enumerate() {
++            let restantes = lignes - v.len();
++            // Assez de fenêtres pour finir les lignes suivantes, et ligne assez remplie.
++            if i > debut
++                && restantes > 1
++                && (somme + l / 2.0 > total * (v.len() + 1) as f64 / lignes as f64 || n - i < restantes)
++            {
++                v.push(debut..i);
++                debut = i;
++            }
++            somme += l;
++        }
++        v.push(debut..n);
++        v
++    };
++    let echelle = |lignes: &[std::ops::Range<usize>]| -> f64 {
++        let hauteur: f64 =
++            lignes.iter().map(|r| t[r.clone()].iter().map(|t| t.1).fold(0.0, f64::max)).sum();
++        let pertes = lignes.len() as f64 * dessous + (lignes.len() - 1) as f64 * ecart;
++        let en_largeur = lignes
++            .iter()
++            .map(|r| {
++                let l: f64 = t[r.clone()].iter().map(|t| t.0).sum();
++                (zone.size.w - (r.len() - 1) as f64 * ecart) / l
++            })
++            .fold(f64::INFINITY, f64::min);
++        en_largeur.min((zone.size.h - pertes) / hauteur).clamp(0.02, maximum)
++    };
++
++    let (lignes, e) = (1..=n)
++        .map(|l| {
++            let d = decouper(l);
++            let e = echelle(&d);
++            (d, e)
++        })
++        .fold(None::<(Vec<_>, f64)>, |meilleur, essai| match meilleur {
++            Some(m) if m.1 >= essai.1 - 1e-9 => Some(m),
++            _ => Some(essai),
++        })
++        .expect("au moins une ligne");
++
++    let hauteurs: Vec<f64> =
++        lignes.iter().map(|r| t[r.clone()].iter().map(|t| t.1 * e).fold(0.0, f64::max)).collect();
++    let totale = hauteurs.iter().sum::<f64>()
++        + lignes.len() as f64 * dessous
++        + (lignes.len() - 1) as f64 * ecart;
++    let mut y = zone.loc.y + (zone.size.h - totale).max(0.0) / 2.0;
++    let mut cadres = Vec::with_capacity(n);
++    for (r, h) in lignes.iter().zip(&hauteurs) {
++        let largeur: f64 =
++            t[r.clone()].iter().map(|t| t.0 * e).sum::<f64>() + (r.len() - 1) as f64 * ecart;
++        let mut x = zone.loc.x + (zone.size.w - largeur) / 2.0;
++        for (l, k) in &t[r.clone()] {
++            // Alignées par le milieu : les étiquettes restent sur la même ligne visuelle.
++            cadres.push(Rectangle::new((x, y + (h - k * e) / 2.0).into(), (l * e, k * e).into()));
++            x += l * e + ecart;
++        }
++        y += h + dessous + ecart;
++    }
++    cadres
++}
++
++/// Rangée centrée sur le choix ; `position` peut tomber entre deux fenêtres.
++pub fn cartes(tailles: &[Size<i32, Logical>], zone: Cadre, position: f64) -> Vec<Place> {
++    let grande = zone.size.h * 0.46;
++    let ecart = zone.size.w * 0.018;
++    let dims: Vec<(f64, f64)> = tailles
++        .iter()
++        .enumerate()
++        .map(|(i, t)| {
++            let (l, h) = taille_sure(*t);
++            let proche = 1.0 - (i as f64 - position).abs().min(1.0);
++            // Les fenêtres très larges ou très hautes restent dans le cadre.
++            let e = (grande / h).min(zone.size.w * 0.5 / l).min(1.0) * (0.72 + 0.28 * proche);
++            (l * e, h * e)
++        })
++        .collect();
++    // Milieu de chaque carte si l'on part de zéro.
++    let mut x = 0.0;
++    let milieux: Vec<f64> = dims
++        .iter()
++        .map(|(l, _)| {
++            let m = x + l / 2.0;
++            x += l + ecart;
++            m
++        })
++        .collect();
++    let (a, b) = (position.floor().max(0.0) as usize, position.ceil().max(0.0) as usize);
++    let dernier = milieux.len().saturating_sub(1);
++    let (ma, mb) = match milieux.get(a.min(dernier)).zip(milieux.get(b.min(dernier))) {
++        Some((a, b)) => (*a, *b),
++        None => return Vec::new(),
++    };
++    let centre = ma + (mb - ma) * position.fract();
++    let (cx, cy) = (zone.loc.x + zone.size.w / 2.0, zone.loc.y + zone.size.h / 2.0 - 16.0);
++    dims.iter()
++        .zip(&milieux)
++        .enumerate()
++        .map(|(i, ((l, h), m))| {
++            let d = (i as f64 - position).abs();
++            Place {
++                cadre: Rectangle::new((cx + m - centre - l / 2.0, cy - h / 2.0).into(), (*l, *h).into()),
++                opacite: (1.0 - 0.12 * d.min(4.0)) as f32,
++                profondeur: -d,
++            }
++        })
++        .collect()
++}
++
++/// Fenêtres debout sur un manège : celle du milieu fait face, les autres se tournent.
++pub fn carrousel(tailles: &[Size<i32, Logical>], zone: Cadre, position: f64) -> Vec<Place> {
++    let grande = zone.size.h * 0.58;
++    let (cx, cy) = (zone.loc.x + zone.size.w / 2.0, zone.loc.y + zone.size.h / 2.0 - 16.0);
++    tailles
++        .iter()
++        .enumerate()
++        .map(|(i, t)| {
++            let (l, h) = taille_sure(*t);
++            let ecart = i as f64 - position;
++            let (d, proche) = (ecart.abs(), ecart.clamp(-1.0, 1.0));
++            let e = (grande / h).min(zone.size.w * 0.52 / l).min(1.0);
++            // Loin du centre, la fenêtre est plus petite et vue de trois quarts.
++            let recul = 1.0 / (1.0 + 0.32 * d.min(1.0) + 0.10 * (d - 1.0).max(0.0));
++            let pivot = 1.0 - 0.52 * d.min(1.0);
++            let (l, h) = (l * e * recul * pivot, h * e * recul);
++            let x = cx + proche * zone.size.w * 0.33 + (ecart - proche) * zone.size.w * 0.085;
++            Place {
++                cadre: Rectangle::new((x - l / 2.0, cy - h / 2.0).into(), (l, h).into()),
++                opacite: (1.0 - 0.17 * (d - 0.5).max(0.0)).clamp(0.0, 1.0) as f32,
++                profondeur: -d,
++            }
++        })
++        .collect()
++}
++
++/// Icône et titre d'une fenêtre.
++pub struct Etiquette {
++    icone: String,
++    titre: String,
++    choisie: bool,
++}
++
++impl Program for Etiquette {
++    type Message = ();
++
++    fn view(&self) -> cosmic::Element<'_, ()> {
++        let clair = Color::from_rgb(0.953, 0.937, 1.0);
++        let choisie = self.choisie;
++        let titre = widget::container(
++            text::body(&self.titre)
++                .wrapping(Wrapping::None)
++                .ellipsize(cosmic::iced::core::text::Ellipsize::End(
++                    cosmic::iced::core::text::EllipsizeHeightLimit::Lines(1),
++                ))
++                .class(theme::Text::Color(clair)),
++        )
++        .padding([3, 12])
++        .max_width(ETIQUETTE.0 as f32)
++        .class(theme::Container::custom(move |_| widget::container::Style {
++            background: Some(Background::Color(Color::from_rgba(
++                0.055,
++                0.047,
++                0.086,
++                if choisie { 0.86 } else { 0.55 },
++            ))),
++            border: Border {
++                radius: 12.0.into(),
++                ..Default::default()
++            },
++            ..Default::default()
++        }));
++        widget::column::with_capacity(2)
++            .push(icon::from_name(self.icone.as_str()).size(48).icon())
++            .push(titre)
++            .spacing(4)
++            .align_x(Alignment::Center)
++            .width(Length::Fill)
++            .into()
++    }
++}
++
++/// Une fenêtre dans la vue.
++pub struct Vignette {
++    pub fenetre: CosmicSurface,
++    pub etiquette: IcedElement<Etiquette>,
++    /// Sa place sur le bureau affiché, ou `None` si elle est ailleurs ou réduite.
++    origine: Option<Cadre>,
++    taille: Size<i32, Logical>,
++}
++
++/// Fenêtre à montrer, avant la création de la vue.
++pub struct Candidate {
++    pub fenetre: CosmicSurface,
++    pub origine: Option<Rectangle<i32, Local>>,
++}
++
++pub struct Vue {
++    pub genre: Genre,
++    pub output: Output,
++    vignettes: Vec<Vignette>,
++    choix: usize,
++    debut: Instant,
++    fin: Option<Instant>,
++    /// Défilement en cours : position de départ et instant.
++    depart: (f64, Instant),
++    zone: Cadre,
++    pub anneau: Id,
++    pub fond: Id,
++}
++
++impl std::fmt::Debug for Vue {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.debug_struct("Vue").field("genre", &self.genre).field("choix", &self.choix).finish_non_exhaustive()
++    }
++}
++
++/// Ce qu'il faut dessiner pour une fenêtre.
++pub struct Dessin<'a> {
++    pub fenetre: &'a CosmicSurface,
++    pub etiquette: &'a IcedElement<Etiquette>,
++    pub cadre: Cadre,
++    pub opacite: f32,
++    pub opacite_etiquette: f32,
++    pub choisie: bool,
++}
++
++impl Vue {
++    pub fn nouvelle(
++        genre: Genre,
++        output: Output,
++        candidates: Vec<Candidate>,
++        choix: usize,
++        zone: Rectangle<i32, Logical>,
++        evlh: &LoopHandle<'static, State>,
++        theme: &cosmic::Theme,
++    ) -> Option<Self> {
++        if candidates.is_empty() {
++            return None;
++        }
++        let choix = choix.min(candidates.len() - 1);
++        let maintenant = Instant::now();
++        let vignettes = candidates
++            .into_iter()
++            .enumerate()
++            .map(|(i, c)| Vignette {
++                etiquette: IcedElement::new(
++                    Etiquette {
++                        icone: c.fenetre.app_id(),
++                        titre: c.fenetre.title().chars().take(120).collect(),
++                        choisie: i == choix,
++                    },
++                    Size::from(ETIQUETTE),
++                    evlh.clone(),
++                    theme.clone(),
++                ),
++                taille: c.fenetre.geometry().size,
++                origine: c.origine.map(|o| o.as_logical().to_f64()),
++                fenetre: c.fenetre,
++            })
++            .collect::<Vec<_>>();
++        for v in &vignettes {
++            v.etiquette.set_activate(true);
++            v.etiquette.output_enter(&output, Rectangle::default());
++            v.etiquette.force_update();
++        }
++        Some(Self {
++            genre,
++            output,
++            vignettes,
++            choix,
++            debut: if genre == Genre::Ensemble { maintenant } else { maintenant + DELAI },
++            fin: None,
++            depart: (choix as f64, maintenant),
++            zone: zone.to_f64(),
++            anneau: Id::new(),
++            fond: Id::new(),
++        })
++    }
++
++    /// Accepte encore des ordres ?
++    pub fn ouverte(&self) -> bool {
++        self.fin.is_none()
++    }
++
++    /// Affichée, et pas encore dans le court délai d'Alt+Tab.
++    pub fn visible(&self) -> bool {
++        Instant::now() >= self.debut
++    }
++
++    pub fn terminee(&self) -> bool {
++        self.fin.is_some_and(|f| f.elapsed() >= DUREE)
++            || !self.vignettes.iter().any(|v| v.fenetre.alive())
++    }
++
++    pub fn animation_en_cours(&self) -> bool {
++        self.fin.is_some()
++            || self.debut.elapsed() <= DUREE + Duration::from_millis(40)
++            || self.depart.1.elapsed() <= DUREE_CHOIX + Duration::from_millis(40)
++    }
++
++    /// 0 : bureau normal. 1 : vue entièrement ouverte.
++    pub fn ouverture(&self) -> f64 {
++        let part = |i: Instant| (i.elapsed().as_secs_f64() / DUREE.as_secs_f64()).clamp(0.0, 1.0);
++        let ouvert = ease(EaseOutCubic, 0.0, 1.0, part(self.debut));
++        match self.fin {
++            Some(f) => ouvert * (1.0 - ease(EaseOutCubic, 0.0, 1.0, part(f))),
++            None => ouvert,
++        }
++    }
++
++    pub fn choisie(&self) -> Option<&CosmicSurface> {
++        self.vignettes.get(self.choix).map(|v| &v.fenetre).filter(|f| f.alive())
++    }
++
++    pub fn fermer(&mut self) {
++        if self.fin.is_none() {
++            self.fin = Some(Instant::now());
++        }
++    }
++
++    /// Fenêtre d'un autre bureau : rien à ramener à sa place, le changement de bureau s'en charge.
++    pub fn choisie_est_ici(&self) -> bool {
++        self.vignettes.get(self.choix).is_some_and(|v| v.origine.is_some())
++    }
++
++    fn position(&self) -> f64 {
++        let t = (self.depart.1.elapsed().as_secs_f64() / DUREE_CHOIX.as_secs_f64()).clamp(0.0, 1.0);
++        ease(EaseOutCubic, self.depart.0, self.choix as f64, t)
++    }
++
++    pub fn choisir(&mut self, i: usize) {
++        if i == self.choix || i >= self.vignettes.len() {
++            return;
++        }
++        self.depart = (self.position(), Instant::now());
++        for (k, choisie) in [(self.choix, false), (i, true)] {
++            let e = &self.vignettes[k].etiquette;
++            e.with_program(|p| p.choisie = choisie);
++            e.force_update();
++        }
++        self.choix = i;
++    }
++
++    pub fn avancer(&mut self, pas: i32) {
++        // Les fenêtres fermées entre-temps sont sautées.
++        let n = self.vignettes.len() as i32;
++        let mut i = self.choix as i32;
++        for _ in 0..n {
++            i = (i + pas).rem_euclid(n);
++            if self.vignettes[i as usize].fenetre.alive() {
++                self.choisir(i as usize);
++                return;
++            }
++        }
++    }
++
++    /// Flèches haut et bas : la fenêtre la plus proche sur la ligne voisine.
++    pub fn ligne(&mut self, sens: i32) {
++        if self.genre.defile() {
++            return self.avancer(sens);
++        }
++        let places = self.places();
++        let milieu = |c: Cadre| (c.loc.x + c.size.w / 2.0, c.loc.y + c.size.h / 2.0);
++        let (x, y) = milieu(places[self.choix].cadre);
++        let suivante = places
++            .iter()
++            .enumerate()
++            .filter(|(i, _)| self.vignettes[*i].fenetre.alive())
++            .map(|(i, p)| (i, milieu(p.cadre)))
++            .filter(|(_, m)| (m.1 - y) * f64::from(sens) > 20.0)
++            .min_by(|a, b| {
++                let distance = |m: (f64, f64)| (m.0 - x).abs() + 3.0 * (m.1 - y).abs();
++                distance(a.1).total_cmp(&distance(b.1))
++            });
++        if let Some((i, _)) = suivante {
++            self.choisir(i);
++        }
++    }
++
++    fn places(&self) -> Vec<Place> {
++        let tailles: Vec<_> = self.vignettes.iter().map(|v| v.taille).collect();
++        match self.genre {
++            Genre::Cartes => cartes(&tailles, self.zone, self.position()),
++            Genre::Carrousel => carrousel(&tailles, self.zone, self.position()),
++            Genre::Ensemble | Genre::Grille => {
++                let (bord, maximum) = if self.genre == Genre::Ensemble { (0.035, 0.94) } else { (0.10, 0.45) };
++                let (bx, by) = (self.zone.size.w * bord, self.zone.size.h * bord);
++                let zone = Rectangle::new(
++                    (self.zone.loc.x + bx, self.zone.loc.y + by).into(),
++                    (self.zone.size.w - 2.0 * bx, self.zone.size.h - 2.0 * by).into(),
++                );
++                grille(&tailles, zone, maximum)
++                    .into_iter()
++                    .map(|cadre| Place { cadre, opacite: 1.0, profondeur: 0.0 })
++                    .collect()
++            }
++        }
++    }
++
++    /// Fenêtre sous ce point, en coordonnées de l'écran.
++    pub fn sous(&self, point: Point<f64, Logical>) -> Option<usize> {
++        let places = self.places();
++        let mut v: Vec<usize> = (0..places.len()).collect();
++        v.sort_by(|a, b| places[*b].profondeur.total_cmp(&places[*a].profondeur));
++        v.into_iter().filter(|i| self.vignettes[*i].fenetre.alive()).find(|i| {
++            let mut c = places[*i].cadre;
++            // L'étiquette compte aussi.
++            c.size.h += ETIQUETTE.1 as f64 - CHEVAUCHEMENT;
++            c.contains(point)
++        })
++    }
++
++    pub fn suit_la_souris(&self) -> bool {
++        !self.genre.defile() && self.ouverte()
++    }
++
++    pub fn fenetre(&self, i: usize) -> Option<&CosmicSurface> {
++        self.vignettes.get(i).map(|v| &v.fenetre)
++    }
++
++    /// Tout ce qu'il faut dessiner, de l'avant vers l'arrière.
++    pub fn dessins(&self) -> Vec<Dessin<'_>> {
++        let t = self.ouverture();
++        let places = self.places();
++        let mut v: Vec<(f64, Dessin<'_>)> = self
++            .vignettes
++            .iter()
++            .zip(places)
++            .enumerate()
++            .filter(|(_, (v, _))| v.fenetre.alive())
++            .map(|(i, (v, place))| {
++                let origine = match v.origine {
++                    Some(cadre) => Place { cadre, opacite: 1.0, ..place },
++                    // Venue d'ailleurs : elle apparaît sur place, en grandissant un peu.
++                    None => {
++                        let mut cadre = place.cadre;
++                        cadre.loc += Point::from((cadre.size.w * 0.06, cadre.size.h * 0.06));
++                        cadre.size = (cadre.size.w * 0.88, cadre.size.h * 0.88).into();
++                        Place { cadre, opacite: 0.0, ..place }
++                    }
++                };
++                let p = origine.vers(place, t);
++                // La fenêtre choisie passe devant en retournant à sa place.
++                let devant = if self.fin.is_some() && i == self.choix { 1.0 } else { place.profondeur };
++                (
++                    devant,
++                    Dessin {
++                        fenetre: &v.fenetre,
++                        etiquette: &v.etiquette,
++                        cadre: p.cadre,
++                        opacite: p.opacite,
++                        opacite_etiquette: ((t - 0.55) / 0.45).clamp(0.0, 1.0) as f32 * place.opacite,
++                        choisie: i == self.choix,
++                    },
++                )
++            })
++            .collect();
++        v.sort_by(|a, b| b.0.total_cmp(&a.0));
++        v.into_iter().map(|(_, d)| d).collect()
++    }
++}
++
++impl Dessin<'_> {
++    /// Coin de l'étiquette : icône à cheval sur le bas de la fenêtre.
++    pub fn place_etiquette(&self) -> Point<f64, Logical> {
++        (
++            self.cadre.loc.x + (self.cadre.size.w - ETIQUETTE.0 as f64) / 2.0,
++            self.cadre.loc.y + self.cadre.size.h - CHEVAUCHEMENT,
++        )
++            .into()
++    }
++}
++
++fn ajouter(v: &mut Vec<Candidate>, fenetre: CosmicSurface, origine: Option<Rectangle<i32, Local>>) {
++    if fenetre.alive() && !v.iter().any(|c| c.fenetre == fenetre) {
++        v.push(Candidate { fenetre, origine });
++    }
++}
++
++/// Un groupe d'onglets montre chacune de ses fenêtres ; seule l'active a une place.
++fn ajouter_groupe(v: &mut Vec<Candidate>, m: &CosmicMapped, cadre: Option<Rectangle<i32, Local>>) {
++    for (f, decalage) in m.windows() {
++        let origine = cadre.filter(|_| m.has_active_window(&f)).map(|c| {
++            Rectangle::new(
++                (c.loc.as_logical() + decalage).as_local(),
++                f.geometry().size.as_local(),
++            )
++        });
++        ajouter(v, f, origine);
++    }
++}
++
++impl Shell {
++    /// Toutes les fenêtres ouvertes ; celles du bureau affiché ont une place d'origine.
++    fn fenetres_de_la_vue(&self, output: &Output) -> Vec<Candidate> {
++        let mut v = Vec::new();
++        let ecran = Rectangle::from_size(output.geometry().size.as_logical().as_local());
++        for (o, set) in &self.workspaces.sets {
++            let ici = o == output;
++            for m in set.sticky_layer.mapped() {
++                let cadre = set.sticky_layer.element_geometry(m).filter(|_| ici);
++                ajouter_groupe(&mut v, m, cadre);
++            }
++            for (i, bureau) in set.workspaces.iter().enumerate() {
++                let affiche = ici && i == set.active;
++                for f in bureau.get_fullscreen_surfaces() {
++                    ajouter(&mut v, f.surface.clone(), affiche.then_some(ecran));
++                }
++                for m in bureau.mapped() {
++                    ajouter_groupe(&mut v, m, bureau.element_geometry(m).filter(|_| affiche));
++                }
++            }
++            let reduites = set.workspaces.iter().flat_map(|w| &w.minimized_windows);
++            for m in set.minimized_windows.iter().chain(reduites) {
++                match m {
++                    MinimizedWindow::Fullscreen { surface, .. } => {
++                        ajouter(&mut v, surface.clone(), None)
++                    }
++                    MinimizedWindow::Floating { window, .. }
++                    | MinimizedWindow::Tiling { window, .. } => ajouter_groupe(&mut v, window, None),
++                }
++            }
++        }
++        v
++    }
++
++    /// Garde les fenêtres de la plus récemment utilisée à la plus ancienne.
++    pub fn fenetre_utilisee(&mut self, fenetre: CosmicSurface) {
++        self.recentes.retain(|f| f.alive() && *f != fenetre);
++        self.recentes.insert(0, fenetre);
++    }
++
++    /// Retire la vue quand elle a fini de se fermer, ou dès que l'écran se verrouille.
++    pub fn ranger_la_vue(&mut self) {
++        if self.vue.as_ref().is_some_and(Vue::terminee) || self.session_lock.is_some() {
++            self.vue = None;
++        }
++    }
++}
++
++impl State {
++    /// Ouvre la vue, ou la ferme si elle l'est déjà. `false` : il n'y a rien à montrer.
++    pub fn vue_ouvrir(&mut self, seat: &Seat<State>, genre: Genre, pas: i32) -> bool {
++        let mut shell = self.common.shell.write();
++        if shell.session_lock.is_some() {
++            return true;
++        }
++        if shell.vue.as_ref().is_some_and(Vue::ouverte) {
++            drop(shell);
++            self.vue_demande(seat, if pas == 0 { Demande::Fermer } else { Demande::Avancer(pas) });
++            return true;
++        }
++        let output = seat.active_output();
++        let mut fenetres = shell.fenetres_de_la_vue(&output);
++        let rang = |c: &Candidate| {
++            shell.recentes.iter().position(|f| *f == c.fenetre).unwrap_or(usize::MAX)
++        };
++        let choix = if genre == Genre::Ensemble {
++            // De gauche à droite, comme sur le bureau : chaque fenêtre bouge le moins possible.
++            fenetres.sort_by_key(|c| c.origine.map_or((1, 0), |o| (0, o.loc.x + o.size.w / 2)));
++            (0..fenetres.len()).min_by_key(|i| rang(&fenetres[*i])).unwrap_or(0)
++        } else {
++            fenetres.sort_by_key(&rang);
++            if pas < 0 { fenetres.len().saturating_sub(1) } else { 1 }
++        };
++        let zone = layer_map_for_output(&output).non_exclusive_zone();
++        let theme = shell.theme().clone();
++        let vue = Vue::nouvelle(
++            genre,
++            output.clone(),
++            fenetres,
++            choix,
++            zone,
++            &self.common.event_loop_handle,
++            &theme,
++        );
++        let Some(vue) = vue else { return false };
++        shell.vue = Some(vue);
++        drop(shell);
++
++        let pointer = seat.get_pointer().unwrap();
++        if !pointer.is_grabbed() {
++            let depart = GrabStartData {
++                focus: None,
++                button: 0,
++                location: pointer.current_location(),
++            };
++            let grab = VueGrab::new(depart, seat.clone());
++            pointer.set_grab(self, grab, SERIAL_COUNTER.next_serial(), Focus::Clear);
++        }
++        self.backend.schedule_render(&output);
++        true
++    }
++
++    pub fn vue_demande(&mut self, seat: &Seat<State>, demande: Demande) {
++        let mut shell = self.common.shell.write();
++        let Some(vue) = shell.vue.as_mut().filter(|v| v.ouverte()) else { return };
++        let output = vue.output.clone();
++        let mut fenetre = None;
++        match demande {
++            Demande::Avancer(pas) => vue.avancer(pas),
++            Demande::Ligne(sens) => vue.ligne(sens),
++            Demande::Fermer | Demande::Rechercher => vue.fermer(),
++            Demande::Valider => {
++                fenetre = vue.choisie().cloned();
++                // Ailleurs, ou Alt+Tab trop bref pour être vu : on passe la main tout de suite.
++                if vue.choisie_est_ici() && vue.visible() {
++                    vue.fermer();
++                } else {
++                    shell.vue = None;
++                }
++            }
++        }
++        drop(shell);
++
++        if !matches!(demande, Demande::Avancer(_) | Demande::Ligne(_)) {
++            let pointer = seat.get_pointer().unwrap();
++            if pointer.with_grab(|_, g| g.is::<VueGrab>()) == Some(true) {
++                pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), InputTime::now());
++            }
++        }
++        if let Some(fenetre) = fenetre {
++            let dh = self.common.display_handle.clone();
++            self.activate(&dh, &fenetre, Some(seat.clone()));
++        }
++        if demande == Demande::Rechercher {
++            let commande = self.common.config.system_actions.get(
++                &cosmic_settings_config::shortcuts::action::System::Launcher,
++            );
++            if let Some(commande) = commande.cloned() {
++                self.spawn_command(commande);
++            }
++        }
++        self.backend.schedule_render(&output);
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn zone() -> Cadre {
++        Rectangle::new((0.0, 40.0).into(), (1920.0, 1000.0).into())
++    }
++
++    fn tailles(n: usize) -> Vec<Size<i32, Logical>> {
++        let modeles = [(1600, 900), (900, 700), (400, 800), (1920, 1040), (640, 200), (1, 1)];
++        (0..n).map(|i| modeles[i % modeles.len()].into()).collect()
++    }
++
++    fn se_touchent(a: &Cadre, b: &Cadre) -> bool {
++        a.loc.x < b.loc.x + b.size.w - 0.01
++            && b.loc.x < a.loc.x + a.size.w - 0.01
++            && a.loc.y < b.loc.y + b.size.h - 0.01
++            && b.loc.y < a.loc.y + a.size.h - 0.01
++    }
++
++    #[test]
++    fn grille_sans_chevauchement_ni_debordement() {
++        for n in 1..=40 {
++            let c = grille(&tailles(n), zone(), 0.94);
++            assert_eq!(c.len(), n);
++            for (i, a) in c.iter().enumerate() {
++                assert!(a.size.w > 0.0 && a.size.h > 0.0, "{n} {a:?}");
++                assert!(a.loc.x >= -0.01 && a.loc.x + a.size.w <= 1920.01, "{n} {a:?}");
++                if n <= 24 {
++                    assert!(a.loc.y >= 39.9 && a.loc.y + a.size.h <= 1040.1, "{n} {a:?}");
++                }
++                for b in &c[i + 1..] {
++                    assert!(!se_touchent(a, b), "{n} {a:?} {b:?}");
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn grille_garde_les_proportions_et_ne_grossit_pas() {
++        let t = tailles(5);
++        for (c, t) in grille(&t, zone(), 0.94).iter().zip(&t) {
++            let e = c.size.w / t.w as f64;
++            assert!(e <= 0.9401, "{e}");
++            assert!((c.size.h / t.h as f64 - e).abs() < 1e-6);
++        }
++        let seule = grille(&[(800, 600).into()], zone(), 0.94);
++        assert!((seule[0].loc.x + seule[0].size.w / 2.0 - 960.0).abs() < 0.01, "centrée");
++    }
++
++    #[test]
++    fn touches() {
++        let aucun = ModifiersState::default();
++        let alt = ModifiersState { alt: true, ..aucun };
++        let alt_maj = ModifiersState { shift: true, ..alt };
++        let logo = ModifiersState { logo: true, ..aucun };
++        let t = |g, s, m: &ModifiersState| touche(g, s, KeyState::Pressed, m);
++        let l = |g, s, m: &ModifiersState| touche(g, s, KeyState::Released, m);
++        assert_eq!(t(Genre::Cartes, Keysym::Tab, &alt), Some(Demande::Avancer(1)));
++        assert_eq!(t(Genre::Cartes, Keysym::ISO_Left_Tab, &alt_maj), Some(Demande::Avancer(-1)));
++        assert_eq!(l(Genre::Cartes, Keysym::Tab, &alt), None, "relâcher Tab ne ferme pas");
++        assert_eq!(l(Genre::Cartes, Keysym::Alt_L, &aucun), Some(Demande::Valider));
++        assert_eq!(l(Genre::Ensemble, Keysym::Super_L, &aucun), None);
++        assert_eq!(t(Genre::Ensemble, Keysym::Super_L, &logo), None, "Super referme par son raccourci");
++        assert_eq!(t(Genre::Ensemble, Keysym::a, &aucun), Some(Demande::Rechercher));
++        assert_eq!(t(Genre::Ensemble, Keysym::e, &logo), None, "les raccourcis restent actifs");
++        assert_eq!(t(Genre::Ensemble, Keysym::XF86_AudioMute, &aucun), None);
++    }
++
++    #[test]
++    fn cas_limites() {
++        assert!(grille(&[], zone(), 1.0).is_empty());
++        assert!(cartes(&[], zone(), 0.0).is_empty());
++        assert!(carrousel(&[], zone(), 0.0).is_empty());
++        let vide = Rectangle::new((0.0, 0.0).into(), (0.0, 0.0).into());
++        assert_eq!(grille(&tailles(3), vide, 1.0).len(), 3);
++        let minuscule = Rectangle::new((0.0, 0.0).into(), (30.0, 30.0).into());
++        for c in grille(&tailles(9), minuscule, 1.0) {
++            assert!(c.size.w.is_finite() && c.loc.x.is_finite());
++        }
++    }
++
++    #[test]
++    fn choix_au_milieu_et_devant() {
++        for f in [cartes, carrousel] {
++            for n in 1..12 {
++                for k in 0..n {
++                    let p = f(&tailles(n), zone(), k as f64);
++                    let c = p[k].cadre;
++                    assert!((c.loc.x + c.size.w / 2.0 - 960.0).abs() < 0.01, "{n} {k} {c:?}");
++                    assert!(p.iter().all(|a| a.profondeur <= p[k].profondeur));
++                    assert!(p.iter().all(|a| (0.0..=1.0).contains(&a.opacite)));
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn defilement_sans_saut() {
++        for f in [cartes, carrousel] {
++            let t = tailles(6);
++            let mut avant = f(&t, zone(), 0.0);
++            for i in 1..=500 {
++                let p = f(&t, zone(), i as f64 / 100.0);
++                for (a, b) in avant.iter().zip(&p) {
++                    assert!((a.cadre.loc.x - b.cadre.loc.x).abs() < 40.0, "{i} {a:?} {b:?}");
++                }
++                avant = p;
++            }
++        }
++    }
++}
