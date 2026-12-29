@@ -2,7 +2,7 @@
 
 Aucun système n'est inviolable. Seda OS cherche à être difficile à attaquer et à limiter les dégâts.
 
-## En place dans la 0.5.1
+## En place dans la 0.5.2
 
 - **Démarrage** : shim et GRUB signés, Secure Boot peut rester activé.
 - **Réseau** : pare-feu actif, connexions entrantes refusées par défaut.

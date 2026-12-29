@@ -14,7 +14,7 @@
 
 </div>
 
-> **Version 0.5.1, expérimentale.** Seda s'essaie sur clé USB, sans toucher au disque, puis s'installe. Sauvegarde tes fichiers avant.
+> **Version 0.5.2, expérimentale.** Seda s'essaie sur clé USB, sans toucher au disque, puis s'installe. Sauvegarde tes fichiers avant.
 
 ## Pourquoi Seda ?
 
@@ -188,6 +188,7 @@ Le guide pas à pas, avec chaque écran : **[docs/installation.md](docs/installa
 - [x] 0.4 : installateur, chiffrement, mises à jour signées, retour en arrière
 - [x] 0.5 : l'Orbe, lanceur, centre de contrôle, centre de sécurité, empreinte, aperçu rapide
 - [x] 0.5.1 : Bulle, Sentinelle, Labo, presse-papiers, outils de base
+- [x] 0.5.2 : Orbe et roue vraiment fluides
 - [ ] 0.6 : sauvegarde des fichiers
 - [ ] Ensuite : ISO signées, audit CIS
 

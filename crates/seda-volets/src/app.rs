@@ -5,15 +5,13 @@ use futures::StreamExt;
 use cosmic::core::AppType;
 use cosmic::iced::core::event::wayland::{self, LayerEvent};
 use cosmic::iced::core::event::{Event, PlatformSpecific, Status};
-use cosmic::cctk::wayland_client::protocol::wl_output::WlOutput;
-use cosmic::iced::core::event::wayland::OutputEvent;
 use cosmic::iced::keyboard::{self, Key, key::Named};
 use cosmic::iced::platform_specific::shell::commands::activation::request_token;
 use cosmic::iced::platform_specific::shell::commands::layer_surface::{
     Anchor, KeyboardInteractivity, Layer, destroy_layer_surface,
 };
 use cosmic::iced::runtime::platform_specific::wayland::CornerRadius;
-use cosmic::iced::runtime::platform_specific::wayland::layer_surface::{IcedMargin, IcedOutput, SctkLayerSurfaceSettings};
+use cosmic::iced::runtime::platform_specific::wayland::layer_surface::{IcedMargin, SctkLayerSurfaceSettings};
 use cosmic::iced::widget::operation;
 use cosmic::iced::widget::scrollable::AbsoluteOffset;
 use cosmic::iced::{Limits, Subscription, window};
@@ -31,13 +29,13 @@ use crate::fenetres::{self, Fenetre};
 use crate::lanceur::{self, Action, Appli, Cible, Lanceur, Sens};
 use crate::presse::{self, Evenement};
 use crate::style::ARRONDI;
-use crate::toile::{self, Roue, Toile, Zone};
+use crate::toile::surface::{self, Envoi, Ordre};
+use crate::toile::{self, Couleurs, Roue, Toile, Zone};
 use crate::{Demande, Volet, canal};
 
 #[derive(Clone, Debug)]
 pub enum Message {
     Demande(canal::Appel),
-    Ecran(OutputEvent, WlOutput),
     /// Le bureau « Toile » vient d'être choisi ou quitté.
     ToileActive(bool),
     Heure,
@@ -53,6 +51,7 @@ pub enum Message {
     Controle(controle::Message),
     Copies(copies::Message),
     Presse(Evenement),
+    Peintre(surface::Evenement),
     Lancer(Arc<Appli>, Option<String>, Option<String>),
     Relire,
     Rien,
@@ -61,6 +60,15 @@ pub enum Message {
 struct Ouvert {
     volet: Volet,
     id: window::Id,
+}
+
+/// Dernier état donné au peintre : on ne lui envoie que ce qui change.
+#[derive(PartialEq)]
+struct Montre {
+    empreinte: (u32, String, String),
+    couleurs: Couleurs,
+    bureau: bool,
+    roue: Option<Roue>,
 }
 
 pub struct Volets {
@@ -83,9 +91,9 @@ pub struct Volets {
     fenetres: Vec<Fenetre>,
     toile_active: bool,
     roue: Roue,
-    ecrans: Vec<WlOutput>,
-    /// Une surface par écran, tant que le bureau « Toile » est choisi.
-    bureaux: Vec<(WlOutput, window::Id)>,
+    /// Fil d'exécution qui dessine la toile et la roue, et ce qu'il montre déjà.
+    peintre: Option<Envoi>,
+    montre: Option<Montre>,
 }
 
 /// Lance un programme sans l'attendre, et le retire proprement quand il finit.
@@ -133,56 +141,43 @@ impl Volets {
     fn fermer(&mut self) -> Task<Message> {
         let Some(o) = self.ouvert.take() else { return Task::none() };
         self.ferme = Some((o.volet, Instant::now()));
-        destroy_layer_surface(o.id)
+        // La roue appartient au peintre, qui la retire de lui-même.
+        if o.volet == Volet::Roue { Task::none() } else { destroy_layer_surface(o.id) }
     }
 
-    /// Une toile sur chaque écran, ou aucune si ce bureau n'est pas choisi.
-    fn accorder_bureaux(&mut self) -> Task<Message> {
-        let mut taches = Vec::new();
-        let garder = |e: &WlOutput| self.toile_active && self.ecrans.contains(e);
-        let (gardes, partis): (Vec<_>, Vec<_>) = std::mem::take(&mut self.bureaux).into_iter().partition(|(e, _)| garder(e));
-        self.bureaux = gardes;
-        taches.extend(partis.into_iter().map(|(_, id)| destroy_layer_surface(id)));
-        if self.toile_active {
-            for ecran in &self.ecrans {
-                if self.bureaux.iter().any(|(e, _)| e == ecran) {
-                    continue;
-                }
-                let id = window::Id::unique();
-                self.bureaux.push((ecran.clone(), id));
-                taches.push(Self::surface(
-                    SctkLayerSurfaceSettings {
-                        id,
-                        // Au-dessus du fond d'écran, sous les fenêtres.
-                        layer: Layer::Bottom,
-                        // Le compositeur lit les touches du bureau vide, voir seda_toile.rs.
-                        keyboard_interactivity: KeyboardInteractivity::None,
-                        anchor: Anchor::all(),
-                        output: IcedOutput::Output(ecran.clone()),
-                        namespace: "seda-toile".into(),
-                        size: Some((None, None)),
-                        exclusive_zone: -1,
-                        ..Default::default()
-                    },
-                    0,
-                    Some(false),
-                ));
-            }
+    /// Met le peintre au courant de ce qui a changé.
+    fn montrer_toile(&mut self) {
+        let Some(p) = &self.peintre else { return };
+        let voulu = Montre {
+            empreinte: self.toile.empreinte(),
+            couleurs: Couleurs::de(&cosmic::theme::active()),
+            bureau: self.toile_active,
+            roue: self.est_ouvert(Volet::Roue).then_some(self.roue),
+        };
+        let avant = self.montre.as_ref();
+        if avant.is_none_or(|a| a.empreinte != voulu.empreinte || a.couleurs != voulu.couleurs) {
+            p.donner(Ordre::Scene(Arc::new(self.toile.scene(voulu.couleurs))));
         }
-        Task::batch(taches)
+        if avant.is_none_or(|a| a.bureau != voulu.bureau) {
+            p.donner(Ordre::Bureau(voulu.bureau));
+        }
+        if avant.is_none_or(|a| a.roue != voulu.roue) {
+            p.donner(Ordre::Roue(voulu.roue));
+        }
+        self.montre = Some(voulu);
     }
 
-    fn surface(reglages: SctkLayerSurfaceSettings, arrondi: u32, flou: Option<bool>) -> Task<Message> {
+    fn surface(reglages: SctkLayerSurfaceSettings) -> Task<Message> {
         cosmic::surface::surface_task(app_layer_shell::<Self>(
             move |_| LiveSettings {
                 padding: None,
                 corners: Some(CornerRadius {
-                    top_left: arrondi,
-                    top_right: arrondi,
-                    bottom_left: arrondi,
-                    bottom_right: arrondi,
+                    top_left: ARRONDI,
+                    top_right: ARRONDI,
+                    bottom_left: ARRONDI,
+                    bottom_right: ARRONDI,
                 }),
-                blur: flou,
+                blur: None,
             },
             move |_| reglages.clone(),
             None,
@@ -239,6 +234,11 @@ impl Volets {
         let id = window::Id::unique();
         self.ouvert = Some(Ouvert { volet, id });
         let en_bas = seda::etat().disposition == Some(Disposition::Barre);
+        if volet == Volet::Roue {
+            self.roue = Roue::default();
+            let applis = a_part(lanceur::lire_applis, |v| Message::Lanceur(lanceur::Message::Applis(Arc::new(v))));
+            return Task::batch([avant, applis]);
+        }
         let (ancre, marge, taille, suite) = match volet {
             Volet::Lanceur => {
                 self.lanceur.ouvrir();
@@ -258,14 +258,9 @@ impl Volets {
                 let taille = Some((Some(copies::LARGEUR), Some(copies::HAUTEUR)));
                 (Anchor::TOP, marge, taille, Task::none())
             }
-            Volet::Roue => {
-                self.roue = Roue::default();
-                let applis = a_part(lanceur::lire_applis, |v| Message::Lanceur(lanceur::Message::Applis(Arc::new(v))));
-                (Anchor::all(), IcedMargin::default(), Some((None, None)), applis)
-            }
+            Volet::Roue => return avant,
         };
-        let (arrondi, zone) = if volet == Volet::Roue { (0, -1) } else { (ARRONDI, 0) };
-        let mut reglages = SctkLayerSurfaceSettings {
+        let reglages = SctkLayerSurfaceSettings {
             id,
             layer: Layer::Overlay,
             keyboard_interactivity: KeyboardInteractivity::Exclusive,
@@ -273,13 +268,10 @@ impl Volets {
             namespace: "seda-volet".into(),
             margin: marge,
             size: taille,
-            exclusive_zone: zone,
+            size_limits: Limits::NONE.min_width(1.0).min_height(1.0).max_width(900.0).max_height(1200.0),
             ..Default::default()
         };
-        if volet != Volet::Roue {
-            reglages.size_limits = Limits::NONE.min_width(1.0).min_height(1.0).max_width(900.0).max_height(1200.0);
-        }
-        let surface = Self::surface(reglages, arrondi, None);
+        let surface = Self::surface(reglages);
         Task::batch([avant.chain(surface), suite])
     }
 
@@ -428,6 +420,15 @@ fn suivre_fenetres() -> Subscription<Message> {
     .map(Message::Fenetres)
 }
 
+fn suivre_peintre() -> Subscription<Message> {
+    Subscription::run(|| {
+        let (vers, de) = futures::channel::mpsc::unbounded();
+        surface::demarrer(vers);
+        de
+    })
+    .map(Message::Peintre)
+}
+
 fn suivre_presse() -> Subscription<Message> {
     Subscription::run(|| {
         let (vers, de) = futures::channel::mpsc::unbounded();
@@ -441,7 +442,6 @@ fn evenement(e: Event, statut: Status, id: window::Id) -> Option<Message> {
     match e {
         Event::PlatformSpecific(PlatformSpecific::Wayland(e)) => match e {
             wayland::Event::Layer(e, _, id) => Some(Message::Surface(e, id)),
-            wayland::Event::Output(e, ecran) => Some(Message::Ecran(e, ecran)),
             _ => None,
         },
         Event::Keyboard(keyboard::Event::KeyPressed { key, .. }) => Some(Message::Touche(key)),
@@ -476,9 +476,9 @@ impl Volets {
         }
         let i = self.copies.choix();
         match touche {
-            Key::Named(Named::Enter) => self.update(Message::Copies(copies::Message::Coller(i))),
+            Key::Named(Named::Enter) => self.recevoir(Message::Copies(copies::Message::Coller(i))),
             Key::Named(Named::Delete | Named::Backspace) => {
-                self.update(Message::Copies(copies::Message::Oublier(i)))
+                self.recevoir(Message::Copies(copies::Message::Oublier(i)))
             }
             _ => Task::none(),
         }
@@ -530,7 +530,7 @@ impl Volets {
         }
         if !self.est_ouvert(Volet::Roue) {
             return match sens {
-                Some(s) => self.update(Message::Lanceur(lanceur::Message::Bouger(s))),
+                Some(s) => self.recevoir(Message::Lanceur(lanceur::Message::Bouger(s))),
                 None => Task::none(),
             };
         }
@@ -553,69 +553,8 @@ impl Volets {
     }
 }
 
-impl Application for Volets {
-    type Executor = executor::Default;
-    type Flags = ();
-    type Message = Message;
-    const APP_ID: &'static str = "org.seda.Volets";
-
-    fn core(&self) -> &Core {
-        &self.core
-    }
-
-    fn core_mut(&mut self) -> &mut Core {
-        &mut self.core
-    }
-
-    fn init(mut core: Core, (): ()) -> (Self, Task<Message>) {
-        core.set_app_type(AppType::System);
-        core.set_keyboard_nav(false);
-        garder_seda();
-        let volets = Self {
-            core,
-            ouvert: None,
-            ferme: None,
-            lanceur: Lanceur::nouveau(),
-            controle: Controle::default(),
-            copies: Copies::default(),
-            presse: None,
-            copiee: None,
-            toile: Toile::nouvelle(),
-            places: seda::toile::places(),
-            fenetres: Vec::new(),
-            toile_active: false,
-            roue: Roue::default(),
-            ecrans: Vec::new(),
-            bureaux: Vec::new(),
-        };
-        if let Err(e) = seda::mettre_a_niveau() {
-            eprintln!("seda-volets : barre : {e}");
-        }
-        // Tout est prêt avant la première ouverture.
-        let taches = Task::batch([volets.preparer_lanceur(), Self::lire_controle()]);
-        (volets, taches)
-    }
-
-    fn subscription(&self) -> Subscription<Message> {
-        let demandes = Subscription::run(|| {
-            cosmic::iced::stream::channel(4, |vers| async move {
-                canal::ecouter(vers).await;
-                std::future::pending::<()>().await;
-            })
-        })
-        .map(Message::Demande);
-        let mut v = vec![demandes, suivre_toile(), suivre_presse(), suivre_fenetres(), cosmic::iced::event::listen_raw(evenement)];
-        if self.toile_active {
-            v.push(suivre_places());
-            v.push(cosmic::iced::time::every(Duration::from_secs(5)).map(|_| Message::Heure));
-        }
-        if self.ouvert.as_ref().is_some_and(|o| o.volet == Volet::Controle) {
-            v.push(cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::Relire));
-        }
-        Subscription::batch(v)
-    }
-
-    fn update(&mut self, message: Message) -> Task<Message> {
+impl Volets {
+    fn recevoir(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Demande(canal::Appel { demande, jeton }) => match demande {
                 Demande::Volet(volet) => {
@@ -639,17 +578,10 @@ impl Application for Volets {
                     t.chain(cosmic::widget::text_input::move_cursor_to_end(lanceur::CHAMP.clone()))
                 }
             },
-            Message::Ecran(e, ecran) => {
-                self.ecrans.retain(|x| *x != ecran);
-                if e != OutputEvent::Removed {
-                    self.ecrans.push(ecran);
-                }
-                self.accorder_bureaux()
-            }
             Message::ToileActive(oui) => {
                 self.toile_active = oui;
                 self.poser_toile();
-                self.accorder_bureaux()
+                Task::none()
             }
             Message::Heure => {
                 self.toile.heure = toile::maintenant();
@@ -673,11 +605,20 @@ impl Application for Volets {
                 self.valider_roue()
             }
             Message::Touche(touche) => self.touche(&touche),
-            Message::Toile(m) => match m {
-                toile::Message::Survol(z) => {
-                    self.toile.survol = z;
+            Message::Peintre(e) => match e {
+                surface::Evenement::Pret(p) => {
+                    self.peintre = Some(p);
+                    self.montre = None;
                     Task::none()
                 }
+                surface::Evenement::Bureau(m) => self.recevoir(Message::Toile(m)),
+                surface::Evenement::Roue(m) if self.est_ouvert(Volet::Roue) => self.recevoir(Message::Roue(m)),
+                surface::Evenement::Touche(t) if self.est_ouvert(Volet::Roue) => self.touche(&t),
+                surface::Evenement::Super(tenue) => self.recevoir(Message::Super(tenue)),
+                surface::Evenement::Quittee if self.est_ouvert(Volet::Roue) => self.fermer(),
+                _ => Task::none(),
+            },
+            Message::Toile(m) => match m {
                 toile::Message::Clic(Some(Zone::Fil(i))) => match self.toile.fil(i) {
                     Some(f) => {
                         let appli = Arc::clone(&f.appli);
@@ -686,7 +627,7 @@ impl Application for Volets {
                     None => self.choisir_pour(i),
                 },
                 toile::Message::Clic(Some(Zone::Centre)) => self.ouvrir(Volet::Lanceur),
-                toile::Message::Clic(_) => Task::none(),
+                toile::Message::Clic(_) | toile::Message::Survol(_) => Task::none(),
                 toile::Message::ClicDroit(i) => self.choisir_pour(i),
             },
             Message::Roue(m) => match m {
@@ -792,6 +733,80 @@ impl Application for Volets {
             Message::Rien => Task::none(),
         }
     }
+}
+
+impl Application for Volets {
+    type Executor = executor::Default;
+    type Flags = ();
+    type Message = Message;
+    const APP_ID: &'static str = "org.seda.Volets";
+
+    fn core(&self) -> &Core {
+        &self.core
+    }
+
+    fn core_mut(&mut self) -> &mut Core {
+        &mut self.core
+    }
+
+    fn init(mut core: Core, (): ()) -> (Self, Task<Message>) {
+        core.set_app_type(AppType::System);
+        core.set_keyboard_nav(false);
+        garder_seda();
+        let volets = Self {
+            core,
+            ouvert: None,
+            ferme: None,
+            lanceur: Lanceur::nouveau(),
+            controle: Controle::default(),
+            copies: Copies::default(),
+            presse: None,
+            copiee: None,
+            toile: Toile::nouvelle(),
+            places: seda::toile::places(),
+            fenetres: Vec::new(),
+            toile_active: false,
+            roue: Roue::default(),
+            peintre: None,
+            montre: None,
+        };
+        if let Err(e) = seda::mettre_a_niveau() {
+            eprintln!("seda-volets : barre : {e}");
+        }
+        // Tout est prêt avant la première ouverture.
+        let taches = Task::batch([volets.preparer_lanceur(), Self::lire_controle()]);
+        (volets, taches)
+    }
+
+    fn subscription(&self) -> Subscription<Message> {
+        let demandes = Subscription::run(|| {
+            cosmic::iced::stream::channel(4, |vers| async move {
+                canal::ecouter(vers).await;
+                std::future::pending::<()>().await;
+            })
+        })
+        .map(Message::Demande);
+        let mut v = vec![demandes, suivre_toile(), suivre_peintre(), suivre_presse(), suivre_fenetres(), cosmic::iced::event::listen_raw(evenement)];
+        if self.toile_active {
+            v.push(suivre_places());
+            v.push(cosmic::iced::time::every(Duration::from_secs(5)).map(|_| Message::Heure));
+        }
+        if self.ouvert.as_ref().is_some_and(|o| o.volet == Volet::Controle) {
+            v.push(cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::Relire));
+        }
+        Subscription::batch(v)
+    }
+
+    fn system_theme_update(&mut self, _: &[&'static str], _: &cosmic::cosmic_theme::Theme) -> Task<Message> {
+        self.montrer_toile();
+        Task::none()
+    }
+
+    fn update(&mut self, message: Message) -> Task<Message> {
+        let tache = self.recevoir(message);
+        self.montrer_toile();
+        tache
+    }
 
     fn view(&self) -> Element<'_, Message> {
         cosmic::widget::space::horizontal().into()
@@ -803,9 +818,8 @@ impl Application for Volets {
                 Volet::Lanceur => self.lanceur.vue().map(Message::Lanceur),
                 Volet::Controle => self.controle.vue().map(Message::Controle),
                 Volet::Copies => self.copies.vue().map(Message::Copies),
-                Volet::Roue => self.toile.roue(self.roue).map(Message::Roue),
+                Volet::Roue => self.view(),
             },
-            _ if self.bureaux.iter().any(|(_, b)| *b == id) => self.toile.bureau().map(Message::Toile),
             _ => self.view(),
         }
     }

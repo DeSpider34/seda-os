@@ -8,7 +8,7 @@ Il faut un Linux de la famille Ubuntu ou Debian (Zorin convient), 40 Go libres e
 
 ```sh
 sudo make deps   # une seule fois
-make iso         # crée out/seda-os-0.5.1-amd64.iso
+make iso         # crée out/seda-os-0.5.2-amd64.iso
 make vm          # l'essaie dans une machine virtuelle
 ```
 

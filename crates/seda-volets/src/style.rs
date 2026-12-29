@@ -47,20 +47,6 @@ pub fn fond() -> theme::Container<'static> {
     })
 }
 
-/// Petit carré arrondi : clair, ou de la couleur d'accent quand il est visé.
-pub fn pastille(visee: bool, rayon: f32) -> theme::Container<'static> {
-    theme::Container::custom(move |t| {
-        let (fond, encre) = if visee { (accent(t), encre(t)) } else { (Color::from_rgb8(236, 228, 255), Color::from_rgb8(59, 37, 133)) };
-        container::Style {
-            text_color: Some(encre),
-            icon_color: Some(encre),
-            background: Some(fond.into()),
-            border: Border { radius: rayon.into(), ..Border::default() },
-            ..container::Style::default()
-        }
-    })
-}
-
 /// Texte secondaire, moins marqué.
 pub const DOUX: theme::Text = theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
     color: Some(doux(t)),

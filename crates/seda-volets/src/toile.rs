@@ -4,16 +4,17 @@
 //! d'écran. Par-dessus les fenêtres, c'est la roue que montre la touche Super maintenue.
 //! Tout est dessiné à partir de la hauteur de l'écran : `u` vaut un pixel sur 1200.
 
+use cosmic::iced::advanced::Renderer as _;
+use cosmic::iced::advanced::graphics::geometry::Renderer as _;
+use cosmic::iced::advanced::image::{self, Renderer as _};
 use cosmic::iced::alignment::Vertical;
 use cosmic::iced::core::text::Alignment as Aligne;
 use cosmic::iced::widget::canvas::gradient::Linear;
-use cosmic::iced::widget::canvas::{self, Event, Frame, Geometry, LineCap, LineJoin, Path, Stroke, Style, Text, path};
-use cosmic::iced::widget::{image, pin, responsive, stack};
-use cosmic::iced::{Color, ContentFit, Length, Point, Rectangle, Size, mouse};
-use cosmic::widget;
-use cosmic::{Element, Renderer, Theme, theme};
+use cosmic::iced::widget::canvas::{Frame, LineCap, LineJoin, Path, Stroke, Style, Text, path};
+use cosmic::iced::{Color, Point, Rectangle, Size};
+use cosmic::widget::icon;
+use cosmic::{Renderer, Theme};
 use seda::toile::{FILS, Places};
-use std::cell::Cell;
 use std::f32::consts::{FRAC_PI_4, FRAC_PI_8, PI};
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
@@ -21,8 +22,12 @@ use std::sync::{Arc, LazyLock};
 use crate::lanceur::{Action, Appli, Cible, Sens};
 use crate::style::{self, traces};
 
-mod lueur;
-use lueur::Lueur;
+#[cfg(test)]
+mod mesure;
+mod peintre;
+pub mod surface;
+mod vie;
+use peintre::Cle;
 
 /// Rayons sur la maquette de 1200 de haut.
 const CENTRE: f32 = 142.0;
@@ -73,10 +78,9 @@ pub struct Toile {
     lettres: [char; FILS],
     /// Heure et date affichées au centre du bureau.
     pub heure: (String, String),
-    pub survol: Option<Zone>,
     /// Appli ouverte qui occupe un fil souple. Elle le garde jusqu'à sa fermeture.
     invitees: [Option<String>; FILS],
-    /// Change quand la partie fixe du dessin doit être refaite.
+    /// Change quand une appli posée change.
     version: u32,
 }
 
@@ -304,88 +308,75 @@ impl Toile {
         })
     }
 
-    /// Le bureau : la toile, posée sur le fond d'écran.
-    pub fn bureau(&self) -> Element<'_, Message> {
-        responsive(move |taille| {
-            let (u, c) = repere(taille);
-            let dessin = canvas::Canvas::new(Bureau(self)).width(Length::Fill).height(Length::Fill);
-            let (titre, sous) = match self.survol {
-                Some(Zone::Fil(i)) => match self.fil(i) {
-                    Some(f) => (f.appli.entree.name.clone(), format!("Super + {}", self.lettres[i])),
-                    None => ("Fil libre".into(), "Clic pour choisir".into()),
-                },
-                Some(_) => ("Chercher".into(), "ou tape un nom".into()),
-                None => self.heure.clone(),
-            };
-            stack![ombre(&OMBRE_BUREAU, c, 640.0 * u), dessin, Lueur::element(self, None, [titre, sous])].into()
-        })
-        .into()
+    /// Ce qu'il faut montrer, prêt à passer au fil d'exécution qui dessine.
+    pub fn scene(&self, couleurs: Couleurs) -> Scene {
+        let theme = cosmic::icon_theme::default();
+        let fils = std::array::from_fn(|i| match self.fil(i) {
+            Some(f) => FilPeint {
+                cle: format!("{theme}/{}", f.appli.entree.id),
+                icone: f.appli.icone.clone().refreshed(),
+                libre: false,
+                ouverte: f.ouverte,
+                nom: f.appli.entree.name.clone(),
+                branches: f.branches.iter().map(|b| (b.nom.clone(), b.trace)).collect(),
+            },
+            None => FilPeint {
+                cle: "+".into(),
+                icone: style::dessin(traces::PLUS),
+                libre: true,
+                ouverte: false,
+                nom: String::new(),
+                branches: Vec::new(),
+            },
+        });
+        Scene { fils, lettres: self.lettres, heure: self.heure.clone(), couleurs }
     }
 
-    /// La roue, par-dessus les fenêtres.
-    pub fn roue(&self, roue: Roue) -> Element<'_, Message> {
-        responsive(move |taille| {
-            let (u, c) = repere(taille);
-            let dessin = canvas::Canvas::new(Disque { toile: self, roue }).width(Length::Fill).height(Length::Fill);
-            let milieu_bas = Point::new(c.x, c.y + 14.0 * u);
-            let mut branches = Vec::new();
-            let mut titre = "Super".to_string();
-            let mut sous = if roue.tenue { "et une direction" } else { "Choisis une direction" };
-            if let Some(f) = roue.choix.and_then(|i| self.fil(i)) {
-                titre.clone_from(&f.appli.entree.name);
-                sous = if roue.tenue { "relâche pour ouvrir" } else { "Entrée pour ouvrir" };
-                let n = f.branches.len();
-                for (j, b) in f.branches.iter().enumerate() {
-                    let p = polaire(c, BRANCHES * u, angle_branche(roue.choix.unwrap_or(0), j, n));
-                    let vise = roue.branche == Some(j);
-                    if vise {
-                        titre.clone_from(&b.nom);
-                    }
-                    let cote = 72.0 * u;
-                    let rond = widget::container(widget::icon(style::dessin(b.trace)).size(pixels(cote * 0.5)))
-                        .center(Length::Fixed(cote))
-                        .class(style::pastille(vise, cote * 0.3));
-                    branches.push(place(rond.into(), p, cote, cote));
-                    let nom = widget::text(b.nom.clone())
-                        .size((25.0 * u).max(13.0))
-                        .font(cosmic::font::semibold())
-                        .class(theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
-                            color: Some(style::texte(t)),
-                            ..Default::default()
-                        }))
-                        .wrapping(cosmic::iced::widget::text::Wrapping::None);
-                    let nom = widget::container(nom).center_y(Length::Fixed(cote));
-                    branches.push(pin(nom).position(Point::new(p.x + 52.0 * u, p.y - cote / 2.0)).into());
-                }
-            } else if roue.choix.is_some() {
-                titre = "Fil libre".into();
-                sous = if roue.tenue { "relâche pour choisir" } else { "Entrée pour choisir" };
-            }
-            let lueur = Lueur::element(self, Some(roue), [titre, sous.into()]);
-            let fond = stack![ombre(&OMBRE_ROUE, milieu_bas, ROUE_DEHORS * 1.25 * u), dessin, lueur];
-            branches.into_iter().fold(fond, cosmic::iced::widget::Stack::push).into()
-        })
-        .into()
+    /// Change dès que `scene` donnerait autre chose, sans avoir à la construire.
+    pub fn empreinte(&self) -> (u32, String, String) {
+        (self.version, self.heure.0.clone(), cosmic::icon_theme::default())
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn pixels(v: f32) -> u16 {
-    v.round().clamp(8.0, 512.0) as u16
+/// Couleurs du thème, relevées une fois pour toute une image.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Couleurs {
+    pub teintes: Teintes,
+    /// Texte posé sur la couleur d'accent.
+    pub encre: Color,
+    pub doux: Color,
+    pub sombre: bool,
+    pub transparent: bool,
 }
 
-/// Centre un élément sur un point.
-fn place<'a>(e: Element<'a, Message>, p: Point, l: f32, h: f32) -> Element<'a, Message> {
-    pin(e).position(Point::new((p.x - l / 2.0).round(), (p.y - h / 2.0).round())).into()
+impl Couleurs {
+    pub fn de(t: &Theme) -> Self {
+        Self {
+            teintes: teintes(t),
+            encre: style::encre(t),
+            doux: style::doux(t),
+            sombre: t.cosmic().is_dark,
+            transparent: t.transparent,
+        }
+    }
 }
 
-/// Ombre ronde : une petite image agrandie. La dessiner en formes pleine page coûterait
-/// des dizaines de fois plus cher à chaque ouverture.
-fn ombre<'a>(couleurs: &[image::Handle; 2], c: Point, r: f32) -> Element<'a, Message> {
-    let [sombre, clair] = couleurs.clone();
-    let voulue = if cosmic::theme::is_dark() { sombre } else { clair };
-    let i = image(voulue).width(Length::Fixed(2.0 * r)).height(Length::Fixed(2.0 * r)).content_fit(ContentFit::Fill);
-    place(i.into(), c, 2.0 * r, 2.0 * r)
+pub struct FilPeint {
+    /// Désigne le dessin de l'icône, thème compris.
+    cle: String,
+    icone: icon::Handle,
+    libre: bool,
+    ouverte: bool,
+    nom: String,
+    branches: Vec<(String, &'static str)>,
+}
+
+/// Tout ce que montrent le bureau et la roue.
+pub struct Scene {
+    fils: [FilPeint; FILS],
+    lettres: [char; FILS],
+    heure: (String, String),
+    pub couleurs: Couleurs,
 }
 
 /// `profil` donne l'opacité selon la distance au centre, de 0 à 1.
@@ -427,7 +418,8 @@ fn melange(a: Color, b: Color, k: f32) -> Color {
     Color::from_rgb(f(a.r, b.r), f(a.g, b.g), f(a.b, b.b))
 }
 
-struct Teintes {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Teintes {
     accent: Color,
     /// Soie des fils : l'accent, éclairci sur un fond sombre.
     soie: Color,
@@ -497,16 +489,6 @@ fn disque_central(f: &mut Frame, t: &Teintes, c: Point, r: f32, u: f32) {
     f.stroke(&p, trait_fin(alpha(t.soie, 0.4), 1.8 * u));
 }
 
-fn carre(p: Point, cote: f32) -> Path {
-    let coin = Point::new(p.x - cote / 2.0, p.y - cote / 2.0);
-    Path::rounded_rectangle(coin, Size::new(cote, cote), (cote * 0.3).into())
-}
-
-/// Marque une appli ouverte.
-fn point(f: &mut Frame, t: &Teintes, p: Point, u: f32) {
-    f.fill(&Path::circle(p, (4.5 * u).max(2.5)), t.nuit_inverse());
-}
-
 fn lettre(f: &mut Frame, l: char, p: Point, corps: f32, couleur: Color) {
     f.fill_text(Text {
         content: l.to_string(),
@@ -520,101 +502,56 @@ fn lettre(f: &mut Frame, l: char, p: Point, corps: f32, couleur: Color) {
     });
 }
 
-fn suivre<Z: Fn(Point) -> Option<Zone>>(
-    avant: &mut Option<Zone>,
-    evenement: &Event,
-    cadre: Rectangle,
-    souris: mouse::Cursor,
-    zone: Z,
-) -> Option<canvas::Action<Message>> {
-    let Event::Mouse(e) = evenement else { return None };
-    let ici = souris.position_in(cadre).and_then(zone);
-    match e {
-        mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft if *avant != ici => {
-            *avant = ici;
-            Some(canvas::Action::publish(Message::Survol(ici)))
+/// Les deux surfaces qui partagent la même disposition.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Dessin {
+    Bureau,
+    Roue,
+}
+
+/// Tout ce qui ne bouge jamais. Peint une seule fois, voir `peintre`.
+fn peindre_fond(r: &mut Renderer, taille: Size, cle: &Cle) {
+    let (u, c) = repere(taille);
+    let t = &cle.teintes;
+    let plein = Rectangle::with_size(taille);
+    let (ombres, centre, rayon) = match cle.dessin {
+        Dessin::Bureau => (&*OMBRE_BUREAU, c, 640.0 * u),
+        Dessin::Roue => (&*OMBRE_ROUE, Point::new(c.x, c.y + 14.0 * u), ROUE_DEHORS * 1.25 * u),
+    };
+    let ombre = ombres[usize::from(!cle.sombre)].clone();
+    let ou = Rectangle::new(Point::new(centre.x - rayon, centre.y - rayon), Size::new(2.0 * rayon, 2.0 * rayon));
+    r.with_layer(plein, |r| r.draw_image(image::Image::new(ombre), ou, plein));
+    r.with_layer(plein, |r| {
+        let mut cadre = Frame::new(r, taille);
+        let f = &mut cadre;
+        match cle.dessin {
+            Dessin::Bureau => {
+                toile(f, t, &[215.0, ANNEAU, 455.0, 585.0], (CENTRE, 720.0), 1.0);
+                disque_central(f, t, c, CENTRE * u, u);
+            }
+            Dessin::Roue => {
+                // Sans verre dépoli, le bureau reste net derrière : on le cache davantage.
+                let voile = if cle.transparent { 0.45 } else { 0.86 };
+                f.fill_rectangle(Point::ORIGIN, taille, alpha(t.nuit, voile));
+                toile(f, t, &[ROUE_DEHORS + 92.0, ROUE_DEHORS + 190.0], (ROUE_DEHORS, ROUE_DEHORS + 270.0), 0.6);
+                for (i, l) in cle.lettres.into_iter().enumerate() {
+                    let p = part(c, ROUE_DEDANS * u, ROUE_DEHORS * u, angle(i), DEMI);
+                    f.fill(&p, alpha(t.fond, 0.94));
+                    f.stroke(&p, trait_fin(alpha(t.soie, 0.28), 1.6 * u));
+                    let p = polaire(c, (ROUE_DEHORS - 20.0) * u, angle(i));
+                    lettre(f, l, p, (18.0 * u).max(10.0), alpha(t.texte, 0.75));
+                }
+                disque_central(f, t, c, (ROUE_DEDANS - 12.0) * u, u);
+            }
         }
-        mouse::Event::ButtonPressed(mouse::Button::Left) => Some(canvas::Action::publish(Message::Clic(ici))),
-        mouse::Event::ButtonPressed(mouse::Button::Right) => match ici {
-            Some(Zone::Fil(i)) => Some(canvas::Action::publish(Message::ClicDroit(i))),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-fn pointeur(zone: Option<Zone>) -> mouse::Interaction {
-    if zone.is_some() { mouse::Interaction::Pointer } else { mouse::Interaction::default() }
-}
-
-/// La partie fixe n'est dessinée qu'une fois : seul ce qui bouge est refait ensuite.
-#[derive(Default)]
-struct Dessin {
-    survol: Option<Zone>,
-    fixe: canvas::Cache<Renderer>,
-    cle: Cell<Option<Cle>>,
-}
-
-/// Tout ce dont dépend la partie fixe, à part la taille que le cache suit lui-même.
-#[derive(Clone, Copy, PartialEq)]
-struct Cle {
-    version: u32,
-    accent: Color,
-    fond: Color,
-    texte: Color,
-    transparent: bool,
-}
-
-impl Dessin {
-    fn accorder(&self, version: u32, t: &Teintes, theme: &Theme) {
-        let cle = Some(Cle { version, accent: t.accent, fond: t.fond, texte: t.texte, transparent: theme.transparent });
-        if self.cle.replace(cle) != cle {
-            self.fixe.clear();
-        }
-    }
-}
-
-struct Bureau<'a>(&'a Toile);
-
-impl canvas::Program<Message, Theme, Renderer> for Bureau<'_> {
-    type State = Dessin;
-
-    fn update(&self, s: &mut Self::State, e: &Event, cadre: Rectangle, m: mouse::Cursor) -> Option<canvas::Action<Message>> {
-        suivre(&mut s.survol, e, cadre, m, |p| zone_bureau(cadre.size(), p))
-    }
-
-    fn draw(&self, s: &Self::State, r: &Renderer, theme: &Theme, cadre: Rectangle, _: mouse::Cursor) -> Vec<Geometry<Renderer>> {
-        let t = teintes(theme);
-        let (u, c) = repere(cadre.size());
-        s.accorder(self.0.version, &t, theme);
-        let fixe = s.fixe.draw(r, cadre.size(), |f| {
-            toile(f, &t, &[215.0, ANNEAU, 455.0, 585.0], (CENTRE, 720.0), 1.0);
-            disque_central(f, &t, c, CENTRE * u, u);
-        });
-        vec![fixe]
-    }
-
-    fn mouse_interaction(&self, _: &Self::State, cadre: Rectangle, m: mouse::Cursor) -> mouse::Interaction {
-        pointeur(m.position_in(cadre).and_then(|p| zone_bureau(cadre.size(), p)))
-    }
+        r.draw_geometry(cadre.into_geometry());
+    });
 }
 
 impl Teintes {
     /// Le contraire du fond : blanc sur sombre, noir sur clair.
     fn nuit_inverse(&self) -> Color {
         if self.nuit.r < 0.5 { Color::WHITE } else { Color::BLACK }
-    }
-}
-
-struct Disque<'a> {
-    toile: &'a Toile,
-    roue: Roue,
-}
-
-impl Disque<'_> {
-    fn zone(&self, taille: Size, p: Point) -> Option<Zone> {
-        let choix = self.roue.choix.map(|i| (i, self.toile.nombre_branches(Some(i))));
-        zone_roue(taille, p, choix)
     }
 }
 
@@ -643,45 +580,6 @@ fn part(c: Point, dedans: f32, dehors: f32, milieu: f32, demi: f32) -> Path {
         arrondir(p, c, dedans, a, de);
         p.close();
     })
-}
-
-impl canvas::Program<Message, Theme, Renderer> for Disque<'_> {
-    type State = Dessin;
-
-    fn update(&self, s: &mut Self::State, e: &Event, cadre: Rectangle, m: mouse::Cursor) -> Option<canvas::Action<Message>> {
-        suivre(&mut s.survol, e, cadre, m, |p| self.zone(cadre.size(), p))
-    }
-
-    fn draw(&self, s: &Self::State, r: &Renderer, theme: &Theme, cadre: Rectangle, _: mouse::Cursor) -> Vec<Geometry<Renderer>> {
-        let t = teintes(theme);
-        let (u, c) = repere(cadre.size());
-        s.accorder(self.toile.version, &t, theme);
-        let ouverte = |f: &mut Frame, i: usize| {
-            if self.toile.fil(i).is_some_and(|x| x.ouverte) {
-                point(f, &t, polaire(c, (ROUE_DEDANS + 13.0) * u, angle(i)), u);
-            }
-        };
-        let fixe = s.fixe.draw(r, cadre.size(), |f| {
-            // Sans verre dépoli, le bureau reste net derrière : on le cache davantage.
-            let voile = if theme.transparent { 0.45 } else { 0.86 };
-            f.fill_rectangle(Point::ORIGIN, cadre.size(), alpha(t.nuit, voile));
-            toile(f, &t, &[ROUE_DEHORS + 92.0, ROUE_DEHORS + 190.0], (ROUE_DEHORS, ROUE_DEHORS + 270.0), 0.6);
-            for (i, l) in self.toile.lettres.into_iter().enumerate() {
-                let p = part(c, ROUE_DEDANS * u, ROUE_DEHORS * u, angle(i), DEMI);
-                f.fill(&p, alpha(t.fond, 0.94));
-                f.stroke(&p, trait_fin(alpha(t.soie, 0.28), 1.6 * u));
-                ouverte(f, i);
-                let p = polaire(c, (ROUE_DEHORS - 20.0) * u, angle(i));
-                lettre(f, l, p, (18.0 * u).max(10.0), alpha(t.texte, 0.75));
-            }
-            disque_central(f, &t, c, (ROUE_DEDANS - 12.0) * u, u);
-        });
-        vec![fixe]
-    }
-
-    fn mouse_interaction(&self, _: &Self::State, cadre: Rectangle, m: mouse::Cursor) -> mouse::Interaction {
-        pointeur(m.position_in(cadre).and_then(|p| self.zone(cadre.size(), p)))
-    }
 }
 
 /// Heure et date, écrites en français.

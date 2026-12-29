@@ -1753,7 +1753,7 @@ index 1276887..94535ec 100644
          let workspace = target
              .wl_surface()
 diff --git a/src/shell/focus/order.rs b/src/shell/focus/order.rs
-index 937fa31..65d6e2e 100644
+index 937fa31..a3e2887 100644
 --- a/src/shell/focus/order.rs
 +++ b/src/shell/focus/order.rs
 @@ -11,11 +11,10 @@ use smithay::{
@@ -1856,6 +1856,17 @@ index 937fa31..65d6e2e 100644
  
              let offset = Point::<i32, Logical>::from(match (layout, forward) {
                  (WorkspaceLayout::Vertical, true) => {
+@@ -524,6 +537,10 @@ fn layer_surfaces(
+             .map(|s| (s.clone(), layer_map.layer_geometry(s).unwrap()))
+             .collect::<Vec<_>>()
+     };
++    // Seda : le bureau « Toile » passe devant celui des icônes. Ils sont sur la même
++    // couche, et le dernier démarré prenait la souris à l'autre.
++    let mut layers = layers;
++    layers.sort_by_key(|(s, _)| s.namespace() != "seda-toile");
+ 
+     layers
+         .into_iter()
 diff --git a/src/shell/grabs/mod.rs b/src/shell/grabs/mod.rs
 index f7308c3..2761eb5 100644
 --- a/src/shell/grabs/mod.rs

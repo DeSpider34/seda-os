@@ -12,12 +12,12 @@ Compte environ une demi-heure, dont dix minutes devant l'écran.
 
 ## 1. Préparer la clé
 
-Récupère `seda-os-0.5.1-amd64.iso` : dans les [Releases](../../../releases) si la version y est, sinon [construis-la](developpement.md).
+Récupère `seda-os-0.5.2-amd64.iso` : dans les [Releases](../../../releases) si la version y est, sinon [construis-la](developpement.md).
 
 Vérifie qu'elle est arrivée intacte, avec le fichier `.sha256` fourni à côté :
 
 ```sh
-sha256sum -c seda-os-0.5.1-amd64.iso.sha256
+sha256sum -c seda-os-0.5.2-amd64.iso.sha256
 ```
 
 Puis mets-la sur la clé avec l'outil de ton choix :

@@ -1,5 +1,26 @@
 # Nouveautés
 
+## 0.5.2
+
+L'Orbe retrouve sa fluidité.
+
+### Corrigé
+- **L'Orbe ne réagissait plus à la souris** : ni halo, ni grossissement, ni clic. Le bureau à icônes de COSMIC est posé au même niveau, et passait parfois devant selon l'ordre de démarrage. L'Orbe est désormais toujours devant.
+- **L'Orbe et la roue saccadaient** : tout l'écran était redessiné à chaque mouvement. Seules les petites zones qui bougent le sont maintenant. Une image se calcule en 3 millisecondes environ, contre une centaine avant.
+
+### Amélioré
+- La roue est peinte à l'avance, pour s'ouvrir plus vite
+- Les halos ont un dégradé plus fin, sans anneaux visibles
+- Les icônes grossissent sans à-coup et restent nettes à l'arrêt
+- Les raccourcis de la roue apparaissent en fondu
+- La lettre des touches reste lisible quand la souris approche
+- La roue ne choisit plus une appli toute seule parce que la souris était déjà dessus
+
+### À vérifier sur ton PC
+- [ ] Halo, grossissement et nom au centre en passant sur chaque icône de l'Orbe
+- [ ] Super maintenu : la roue suit la souris sans retard
+- [ ] Pareil après une mise en veille, et avec un écran externe
+
 ## 0.5.1
 
 La version cyber. Trois nouveaux outils, l'historique du presse-papiers, et les corrections des premiers essais sur un vrai PC.
