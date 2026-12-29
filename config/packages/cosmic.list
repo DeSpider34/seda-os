@@ -11,6 +11,10 @@ cosmic-monitor
 libseat1
 libdisplay-info3
 libdav1d7
+# Aperçu rapide : lecteurs de PDF et de vidéos, enfermés par bubblewrap
+bubblewrap
+poppler-utils
+ffmpegthumbnailer
 # Intégration
 # Ouvre le trousseau de mots de passe en même temps que la session
 libpam-gnome-keyring
@@ -23,6 +27,8 @@ fonts-jetbrains-mono
 fonts-noto-color-emoji
 # Applis : Flatpak, et Distrobox pour lancer un Fedora avec DNF
 flatpak
+# Le magasin installe les paquets d'Ubuntu par PackageKit
+packagekit
 distrobox
 podman
 firefox

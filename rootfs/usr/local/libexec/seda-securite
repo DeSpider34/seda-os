@@ -1,0 +1,47 @@
+#!/bin/bash
+# Corrections demandées par la fenêtre « Sécurité ». Lancé par seda-securite@<action>.
+# La liste des actions est fermée : rien d'autre n'est accepté.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "Lance : systemctl start seda-securite@action" >&2; exit 1; }
+umask 022
+SUDO="${SEDA_PAM_SUDO:-/etc/pam.d/sudo}"
+TEMOINS="${SEDA_TEMOINS:-/etc/seda}"
+LIGNE='auth    sufficient    pam_fprintd.so max-tries=2 timeout=10  # Seda : empreinte'
+
+# Réécrit le fichier d'un coup. S'il ne demande plus le mot de passe, on n'y touche pas.
+sudo_pam() { # avec|sans
+    local nouveau
+    nouveau="$(mktemp "$SUDO.XXXXXX")"
+    awk -v mode="$1" -v ligne="$LIGNE" '
+        /# Seda : empreinte$/ { next }
+        mode == "avec" && !mis && /^@include[ \t]+common-auth/ { print ligne; mis = 1 }
+        { print }' "$SUDO" > "$nouveau"
+    if ! grep -q '^@include[[:space:]]*common-auth' "$nouveau"; then
+        rm -f "$nouveau"
+        echo "Réglage de sudo inconnu : rien n'est modifié." >&2
+        exit 1
+    fi
+    chmod 644 "$nouveau"
+    mv -f "$nouveau" "$SUDO"
+}
+
+mkdir -p "$TEMOINS"
+case "${1:-}" in
+    parefeu)
+        ufw --force enable
+        systemctl enable --now ufw.service ;;
+    correctifs) systemctl enable --now apt-daily.timer apt-daily-upgrade.timer ;;
+    sans-ssh)
+        for s in ssh.socket ssh.service; do
+            if systemctl cat "$s" >/dev/null 2>&1; then systemctl disable --now "$s"; fi
+        done ;;
+    empreinte-ecran) : > "$TEMOINS/empreinte-ecran" ;;
+    sans-empreinte-ecran) rm -f "$TEMOINS/empreinte-ecran" ;;
+    empreinte-sudo)
+        sudo_pam avec
+        : > "$TEMOINS/empreinte-sudo" ;;
+    sans-empreinte-sudo)
+        sudo_pam sans
+        rm -f "$TEMOINS/empreinte-sudo" ;;
+    *) echo "Action inconnue" >&2; exit 2 ;;
+esac

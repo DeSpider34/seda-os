@@ -50,6 +50,8 @@ erreur_image = charger("erreur.png");
 erreur = poser(erreur_image, (largeur - erreur_image.GetWidth()) / 2, champ_y + 140 * e, 11);
 patience_image = charger("patience.png");
 patience = poser(patience_image, (largeur - patience_image.GetWidth()) / 2, champ_y + 140 * e, 11);
+retirer_image = charger("retirer.png");
+retirer = poser(retirer_image, (largeur - retirer_image.GetWidth()) / 2, champ_y, 11);
 
 POINTS = 18;
 for (i = 0; i < POINTS; i++) {
@@ -61,7 +63,9 @@ champ.SetOpacity(0);
 invite.SetOpacity(0);
 erreur.SetOpacity(0);
 patience.SetOpacity(0);
+retirer.SetOpacity(0);
 
+global.attente = 0;     # la clé d'installation doit être retirée
 global.saisie = 0;      # la phrase de passe est demandée
 global.essais = 0;      # nombre de demandes, pour signaler une erreur
 global.longueur = 0;
@@ -103,7 +107,7 @@ Plymouth.SetDisplayNormalFunction(normal);
 
 fun animer() {
     global.temps++;
-    if (!global.saisie) {
+    if (!global.saisie && !global.attente) {
         for (i = 0; i < 3; i++) {
             billes[i].SetOpacity(0.35 + 0.65 * Math.Abs(Math.Sin(global.temps / 22 - i * 0.7)));
         }
@@ -115,3 +119,15 @@ fun racine_montee() {
     patience.SetOpacity(0);
 }
 Plymouth.SetRootMountedFunction(racine_montee);
+
+# Fin d'une session sur clé : le système attend Entrée, il faut donc le dire. Les autres
+# messages (vérification du disque, chiffrement) restent dans le journal.
+fun message(texte) {
+    if (String(texte).SubString(0, 13) == "Please remove") {
+        global.attente = 1;
+        montrer_champ(0);
+        patience.SetOpacity(0);
+        retirer.SetOpacity(1);
+    }
+}
+Plymouth.SetMessageFunction(message);

@@ -60,6 +60,7 @@ def plymouth():
     texte(PLY / "invite.png", "Phrase de passe du disque", 32, CLAIR)
     texte(PLY / "erreur.png", "Phrase de passe incorrecte", 28, (255, 156, 168))
     texte(PLY / "patience.png", "Vérification…", 28, CLAIR)
+    texte(PLY / "retirer.png", "Retire la clé USB, puis appuie sur Entrée", 36, CLAIR)
 
 
 def grub():

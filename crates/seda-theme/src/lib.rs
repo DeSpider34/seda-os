@@ -5,7 +5,7 @@
 //!
 //! Le programme `seda-theme <dossier>` écrit `<dossier>/cosmic/com.system76.CosmicTheme.*`
 
-use cosmic_config::{Config, CosmicConfigEntry};
+use cosmic_config::{Config, ConfigSet, CosmicConfigEntry};
 use cosmic_theme::{
     BlurStrength, CornerRadii, DARK_THEME_BUILDER_ID, DARK_THEME_ID, FontConfig,
     LIGHT_THEME_BUILDER_ID, LIGHT_THEME_ID,
@@ -123,6 +123,33 @@ pub fn regler_effets(base: &mut ThemeBuilder, actifs: bool) {
     base.frosted_maximized_apps = false;
 }
 
+/// Nom d'un thème Seda dans les réglages de COSMIC. « Rétablir par défaut » cherche le
+/// modèle installé qui porte ce nom : sans lui, il remettrait le thème de COSMIC.
+#[must_use]
+pub fn nom(palette: &Palette, sombre: bool) -> String {
+    format!("{} · {}", if sombre { "Soie noire" } else { "Aube" }, palette.titre)
+}
+
+/// Calcule le thème complet et lui donne le nom de sa couleur Seda. Un accent choisi
+/// par la personne garde le nom du violet, notre couleur d'origine.
+pub fn batir(base: ThemeBuilder, sombre: bool) -> Theme {
+    let accent = base.accent;
+    let palette = PALETTES
+        .iter()
+        .find(|p| {
+            let voulu = rgb(p.soie(sombre).accent);
+            accent.is_some_and(|a| {
+                [(a.red, voulu.red), (a.green, voulu.green), (a.blue, voulu.blue)]
+                    .iter()
+                    .all(|(x, y)| (x - y).abs() < 0.004)
+            })
+        })
+        .unwrap_or(&PALETTES[0]);
+    let mut theme = base.build();
+    theme.name = nom(palette, sombre);
+    theme
+}
+
 fn sombre() -> ThemeBuilder {
     habiller(ThemeBuilder::dark(), true)
 }
@@ -136,11 +163,37 @@ fn ecrire(
     id: &str,
     id_builder: &str,
     builder: ThemeBuilder,
+    sombre: bool,
 ) -> Result<(), Box<dyn Error>> {
     let cfg = Config::with_custom_path(id_builder, ThemeBuilder::VERSION, dossier.to_path_buf())?;
     builder.write_entry(&cfg)?;
     let cfg = Config::with_custom_path(id, Theme::VERSION, dossier.to_path_buf())?;
-    builder.build().write_entry(&cfg)?;
+    batir(builder, sombre).write_entry(&cfg)?;
+    Ok(())
+}
+
+/// Un modèle par couleur et par mode. Rangés avant ceux de COSMIC, ils les remplacent
+/// dans ses réglages, et « Rétablir par défaut » revient donc à Seda.
+fn ecrire_modeles(dossier: &Path) -> Result<(), Box<dyn Error>> {
+    for p in &PALETTES {
+        for sombre in [true, false] {
+            let mode = if sombre { "sombre" } else { "clair" };
+            let id = format!("com.system76.CosmicThemeBundle.seda-{}-{mode}", p.nom);
+            let config = |partie: &str, version| Config::with_custom_path(&format!("{id}.{partie}"), version, dossier.to_path_buf());
+            let mut base = habiller(if sombre { ThemeBuilder::dark() } else { ThemeBuilder::light() }, sombre);
+            teindre(&mut base, p, sombre);
+            config("Builder", ThemeBuilder::VERSION)?.set("base", &base)?;
+            config("Theme", Theme::VERSION)?.set("base", batir(base, sombre))?;
+            config("Background", 1)?;
+            let fond = format!(
+                "(\n    output: \"all\",\n    source: Path(\"/usr/share/backgrounds/seda/seda-{mode}{}.jpg\"),\n    \
+                 filter_by_theme: false,\n    rotation_frequency: 3600,\n    transition_duration: 500,\n    \
+                 filter_method: Lanczos,\n    scaling_mode: Zoom,\n    sampling_method: Alphanumeric,\n)\n",
+                p.suffixe()
+            );
+            std::fs::write(dossier.join(format!("cosmic/{id}.Background/v1/all")), fond)?;
+        }
+    }
     Ok(())
 }
 
@@ -149,8 +202,9 @@ fn ecrire(
 /// # Errors
 /// Si le dossier ne peut pas être écrit.
 pub fn generer(dossier: &Path) -> Result<(), Box<dyn Error>> {
-    ecrire(dossier, DARK_THEME_ID, DARK_THEME_BUILDER_ID, sombre())?;
-    ecrire(dossier, LIGHT_THEME_ID, LIGHT_THEME_BUILDER_ID, clair())
+    ecrire(dossier, DARK_THEME_ID, DARK_THEME_BUILDER_ID, sombre(), true)?;
+    ecrire(dossier, LIGHT_THEME_ID, LIGHT_THEME_BUILDER_ID, clair(), false)?;
+    ecrire_modeles(dossier)
 }
 
 #[cfg(test)]
@@ -220,6 +274,16 @@ mod tests {
         let cfg = Config::with_custom_path(DARK_THEME_ID, Theme::VERSION, d.clone()).unwrap();
         let lu = Theme::get_entry(&cfg).expect("relecture sans erreur");
         assert!(lu.accent.base == sombre().build().accent.base);
+        assert_eq!(lu.name, "Soie noire · Violet");
+        // Un modèle par couleur et par mode, lisible, et nommé comme le thème posé par `seda`.
+        for p in &PALETTES {
+            for (mode, sombre) in [("sombre", true), ("clair", false)] {
+                let id = format!("com.system76.CosmicThemeBundle.seda-{}-{mode}.Theme", p.nom);
+                let cfg = Config::with_custom_path(&id, Theme::VERSION, d.clone()).unwrap();
+                let t: Theme = cosmic_config::ConfigGet::get(&cfg, "base").expect("modèle lisible");
+                assert_eq!((t.name.as_str(), t.is_dark), (nom(p, sombre).as_str(), sombre));
+            }
+        }
         std::fs::remove_dir_all(d).unwrap();
     }
 }

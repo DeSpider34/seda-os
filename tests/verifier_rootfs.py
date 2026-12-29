@@ -20,7 +20,8 @@ def verifier(ok, message):
 
 # Chaque fond d'écran cité existe et n'est pas vide.
 fonds = [re.search(r'Path\("([^"]+)"\)', f.read_text())[1] for f in C.glob("*Background*/v1/all")]
-verifier(len(fonds) == 3, "il faut trois réglages de fond d'écran")
+# Trois pour le bureau, puis un par modèle : huit couleurs, en sombre et en clair.
+verifier(len(fonds) == 3 + 16, f"réglages de fond d'écran : {len(fonds)} au lieu de 19")
 for f in fonds:
     p = R / f.lstrip("/")
     verifier(p.is_file() and p.stat().st_size > 100_000, f"fond absent : {f}")
@@ -56,10 +57,10 @@ for f in [*(R / "etc").rglob("*"), RACINE / "config/seda.conf", RACINE / "build.
 
 # Les patchs correspondent aux versions figées.
 conf = (RACINE / "config/seda.conf").read_text()
-for nom in ("COMP", "FILES"):
+for nom in ("COMP", "FILES", "GREETER", "PANEL"):
     verifier(re.search(rf"SEDA_{nom}_COMMIT=[0-9a-f]{{40}}\b", conf), f"commit complet attendu : {nom}")
-for p in ("cosmic-comp", "cosmic-files"):
-    verifier((RACINE / f"patchs/{p}.patch").stat().st_size > 10_000, f"patch absent : {p}")
+for p in ("cosmic-comp", "cosmic-files", "cosmic-greeter", "cosmic-panel"):
+    verifier((RACINE / f"patchs/{p}.patch").stat().st_size > 500, f"patch absent : {p}")
 
 # Icônes : SVG valides, sans script ni lien vers l'extérieur.
 icones = [p for d in (R / "usr/share/icons").glob("Seda*") for p in d.rglob("*.svg")]
@@ -74,6 +75,58 @@ dock = (C / "com.system76.CosmicAppList/v1/favorites").read_text()
 for appli in re.findall(r'"(org\.seda\.[^"]+)"', dock):
     verifier((R / f"usr/share/applications/{appli}.desktop").is_file(), f"lanceur absent : {appli}")
     verifier((R / f"usr/share/icons/Seda/scalable/apps/{appli}.svg").is_file(), f"icône absente : {appli}")
+
+# Nos boutons de la barre : un lanceur, une icône, et une cible qui existe.
+barre = (C / "com.system76.CosmicPanel.Panel/v1/plugins_wings").read_text()
+boutons = re.findall(r'"(org\.seda\.[^"]+)"', barre)
+verifier(len(boutons) == 2, "boutons Seda absents de la barre")
+for b in boutons:
+    f = R / f"usr/share/applications/{b}.desktop"
+    verifier(f.is_file(), f"bouton absent : {b}")
+    t = f.read_text() if f.is_file() else ""
+    cible = re.search(r"^Exec=cosmic-panel-button (\S+)$", t, re.M)
+    verifier("X-CosmicApplet=true" in t, f"pas un bouton de barre : {b}")
+    verifier(cible and (R / f"usr/share/applications/{cible[1]}.desktop").is_file(), f"cible absente : {b}")
+    icone = re.search(r"^Icon=(\S+)$", t, re.M)
+    verifier(icone and any((R / "usr/share/icons").rglob(f"{icone[1]}.svg")), f"icône absente : {b}")
+
+# Chaque appli Seda a une icône, et lance un programme que l'on livre.
+livres = set(re.search(r"^PROGRAMMES=\((.+)\)", (RACINE / "scripts/paquets.sh").read_text(), re.M)[1].split())
+# Oublier un programme ici arrête la publication, une fois tout compilé.
+compiles = set(re.findall(r"-p (seda[\w-]*)", (RACINE / "Makefile").read_text().split("\nrust:")[1].split("\n\n")[0]))
+image = set(re.search(r"^PROGRAMMES=\((.+)\)", (RACINE / "build.sh").read_text(), re.M)[1].split())
+for nom, liste in (("Makefile", compiles), ("build.sh", image)):
+    if liste != livres:
+        sys.exit(f"{nom} et scripts/paquets.sh : programmes différents : {sorted(liste ^ livres)}")
+for f in (R / "usr/share/applications").glob("org.seda.*.desktop"):
+    t = f.read_text()
+    icone = re.search(r"^Icon=(\S+)$", t, re.M)
+    verifier(icone and (not icone[1].startswith("org.seda") or any((R / "usr/share/icons").rglob(f"{icone[1]}.svg"))), f"icône absente : {f.name}")
+    programme = re.search(r"^Exec=(\S+)", t, re.M)[1]
+    verifier(programme.startswith("seda") is False or programme in livres, f"programme absent : {f.name}")
+
+# Les PC déjà installés reçoivent les mêmes outils que l'ISO.
+paquet = (RACINE / "paquets/seda-bureau.control").read_text()
+verifier("#" not in paquet, "un paquet n'accepte pas de commentaire")
+demandes = set(re.findall(r"[a-z0-9][a-z0-9+.-]+", re.search(r"^Depends:(.*?)^Description:", paquet, re.M | re.S)[1]))
+for o in (RACINE / "config/packages/outils.list").read_text().splitlines():
+    verifier(not o or o.startswith("#") or o in demandes, f"outil oublié dans la mise à jour : {o}")
+
+# Bulle : chaque modèle cité existe, et le service de Sentinelle est activé.
+prison = (RACINE / "crates/seda-bulle/src/prison.rs").read_text()
+for modele in re.findall(r'\("([\w.]+)", "(?:profil/|\.bashrc)', prison):
+    verifier((R / "usr/share/seda/bulle" / modele).is_file(), f"modèle absent : {modele}")
+verifier("seda-sentinelle.service" in (RACINE / "paquets/seda-bureau.postinst").read_text(), "Sentinelle jamais lancée")
+
+# Les services de session activés à l'installation existent et leur programme aussi.
+installe = (RACINE / "paquets/seda-bureau.postinst").read_text().replace("\\\n", " ")
+for unite in re.search(r"--global enable ([^>]+)", installe)[1].split():
+    f = R / "etc/systemd/user" / unite
+    verifier(f.is_file(), f"service absent : {unite}")
+    if f.is_file() and unite.endswith(".timer"):
+        verifier(f.with_suffix(".service").is_file(), f"minuterie sans service : {unite}")
+    elif f.is_file():
+        verifier("WantedBy=" in f.read_text(), f"service jamais lancé : {unite}")
 
 # Polices citées par le thème.
 verifier(len(list((R / "usr/share/fonts/truetype/figtree").glob("*.ttf"))) == 4, "police Figtree incomplète")

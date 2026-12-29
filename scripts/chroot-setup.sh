@@ -6,7 +6,7 @@ export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true LC_ALL=C 
 paquets() { sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$@"; }
 
 listes=(/seda-build/packages/base.list /seda-build/packages/live.list)
-[ "$SEDA_DESKTOP" = cosmic ] && listes+=(/seda-build/packages/cosmic.list /seda-build/packages/materiel.list)
+[ "$SEDA_DESKTOP" = cosmic ] && listes+=(/seda-build/packages/cosmic.list /seda-build/packages/outils.list /seda-build/packages/materiel.list)
 
 # Réseau capricieux : on réessaie au lieu de rester bloqué.
 cat > /etc/apt/apt.conf.d/99seda-build <<EOF
@@ -132,8 +132,8 @@ if [ "$SEDA_DESKTOP" = cosmic ]; then
         fi
     done < /seda-build/materiel.txt
     [ "$manque" = 0 ] || exit 1
-    for p in /usr/local/lib/seda/cosmic-comp /usr/local/lib/seda/cosmic-greeter /usr/local/bin/cosmic-files \
-        /usr/local/bin/seda-apparence /usr/local/sbin/seda-copies; do
+    for p in /usr/local/lib/seda/cosmic-comp /usr/local/lib/seda/cosmic-greeter /usr/local/lib/seda/cosmic-panel \
+        /usr/local/bin/cosmic-files /usr/local/bin/seda-volets /usr/local/bin/seda-apparence /usr/local/sbin/seda-copies; do
         if ldd "$p" | grep "not found"; then
             echo "Erreur : bibliothèque absente pour $p" >&2
             exit 1

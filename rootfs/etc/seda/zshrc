@@ -117,6 +117,9 @@ zle -N _seda_tab
 bindkey '^I' _seda_tab
 bindkey '^[[Z' reverse-menu-complete
 
+# --- Commande introuvable : dit quel paquet installer
+[[ -r /etc/zsh_command_not_found ]] && source /etc/zsh_command_not_found
+
 # --- Commande en vert si elle existe, en rouge sinon. À charger en dernier.
 if [[ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
     ZSH_HIGHLIGHT_MAXLENGTH=512

@@ -9,7 +9,8 @@ use cosmic::widget::{self, settings};
 use cosmic::{Application, Element, executor};
 use seda::maj::{self, Avancement, Paquet};
 use std::time::Duration;
-use tokio::process::Command;
+
+use crate::service::systemctl;
 
 enum Etape {
     /// Téléchargement de la liste, puis comparaison.
@@ -38,26 +39,6 @@ enum Message {
     Details,
     Redemarrer,
     Rien,
-}
-
-/// `systemctl` demande lui-même le mot de passe, par la fenêtre du bureau.
-async fn systemctl(arguments: &'static [&'static str]) -> Result<(), String> {
-    let s = Command::new("/usr/bin/systemctl")
-        .args(arguments)
-        .env("LC_ALL", "C.UTF-8")
-        .kill_on_drop(false)
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    if s.status.success() {
-        return Ok(());
-    }
-    let e = String::from_utf8_lossy(&s.stderr);
-    Err(if e.contains("ccess denied") || e.contains("uthentication") {
-        "Demande annulée ou mot de passe refusé.".into()
-    } else {
-        e.lines().next().unwrap_or("Le service ne répond pas.").chars().take(200).collect()
-    })
 }
 
 fn chercher() -> Task<Message> {
@@ -201,7 +182,7 @@ impl Application for Maj {
                 };
             }
             Message::Installer => {
-                self.etape = Etape::Installation(0.0, "En attente de ton mot de passe".into());
+                self.etape = Etape::Installation(0.0, "Préparation".into());
                 return cosmic::task::future(async {
                     Message::Lance(systemctl(&["start", "--no-block", "seda-maj.service"]).await)
                 });

@@ -1,0 +1,12 @@
+/* Liseré de la Bulle : impossible de la confondre avec le navigateur habituel. */
+#navigator-toolbox { border-top: 4px solid #a78bfa !important; }
+#nav-bar::before {
+  content: "Bulle";
+  align-self: center;
+  margin-inline: 10px 4px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #a78bfa;
+  color: #1b1035;
+  font-weight: 700;
+}

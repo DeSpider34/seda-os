@@ -4,7 +4,8 @@ Section: x11
 Priority: optional
 Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
 Homepage: https://github.com/DeSpider34/seda-os
-Depends: cosmic-comp, cosmic-files, cosmic-greeter, libseat1, libdisplay-info3, libdav1d7, libpam0g
+Depends: cosmic-comp, cosmic-files, cosmic-greeter, cosmic-panel, libseat1, libdisplay-info3, libdav1d7, libpam0g,
+ bubblewrap, poppler-utils, ffmpegthumbnailer
 Description: Programmes COSMIC modifiés par Seda OS
- Bureau, explorateur et écran de connexion. Les originaux restent installés et
+ Bureau, barre, explorateur et écran de connexion. Les originaux restent installés et
  prennent le relais si l'un d'eux s'arrête sans cesse.

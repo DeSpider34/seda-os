@@ -1,0 +1,12 @@
+#!/bin/sh
+# Lancé tout à la fin de la session sur clé, depuis la mémoire : la clé peut déjà être retirée.
+[ -f /run/.casper-boot ] || exit 0
+grep -qw noprompt /proc/cmdline && exit 0
+if plymouth --ping 2>/dev/null; then
+    # Texte reconnu par notre écran de démarrage, qui l'affiche en français.
+    plymouth message --text="Please remove the installation medium, then press ENTER"
+    plymouth watch-keystroke >/dev/null
+else
+    printf '\n\n  Retire la clé USB. Redémarrage dans 15 secondes.\n' > /dev/tty0
+    sleep 15
+fi

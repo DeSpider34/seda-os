@@ -1,0 +1,6 @@
+[Unit]
+Description=Réglage de sécurité de Seda OS : %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/seda-securite %i

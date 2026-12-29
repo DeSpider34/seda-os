@@ -1,0 +1,13 @@
+#!/bin/sh
+# Ajoute Flathub pour ce compte. Le magasin préfère cette source : les applis s'installent
+# alors sans mot de passe, et sans passer par un paquet qui n'existe pas dans Ubuntu.
+cle=/var/lib/flatpak/repo/flathub.trustedkeys.gpg
+if [ -s "$cle" ]; then
+    # Même source et même clé que celles du système : marche aussi sans réseau.
+    flatpak remote-add --user --if-not-exists --gpg-import="$cle" --title=Flathub \
+        flathub https://dl.flathub.org/repo/ || exit 1
+else
+    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || exit 1
+fi
+# La liste des applis et leurs images, pour que le magasin soit prêt à la première ouverture.
+flatpak update --user --appstream flathub >/dev/null 2>&1 || true

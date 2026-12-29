@@ -120,6 +120,8 @@
     (modifiers: [Super], key: "Return"): System(Terminal),
     (modifiers: [Super], key: "e"): System(HomeFolder),
     (modifiers: [Super], key: "c"): Spawn("cosmic-edit"),
+    (modifiers: [Super, Shift], key: "c"): Spawn("seda-volets controle"),
+    (modifiers: [Super], key: "v"): Spawn("seda-volets copies"),
     (modifiers: [Super, Shift], key: "i"): Spawn("cosmic-settings"),
     (modifiers: [Ctrl, Shift], key: "Escape"): Spawn("cosmic-monitor"),
     (modifiers: [Super], key: "n"): Minimize,

@@ -1,0 +1,17 @@
+[package]
+name = "seda-sentinelle"
+version = "0.5.1"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Sentinelle de Seda OS : quelle appli parle à quel serveur, et comment la couper"
+publish = false
+
+[dependencies]
+rustix = { version = "1", features = ["event", "fs", "net", "process"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"

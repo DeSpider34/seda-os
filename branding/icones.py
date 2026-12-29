@@ -30,6 +30,10 @@ G = {
     "ecran": "M4 5h16v11H4zM9 20h6M12 16v4",
     "maj": "M20 11a8 8 0 0 0-14.500-4L4 8.500M4 4v4.500h4.500M4 13a8 8 0 0 0 14.500 4L20 15.500M20 20v-4.500h-4.500",
     "disque": "M12 4v9M8 9.500l4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
+    "bouclier": "M12 3l7 3v5c0 5-3 8-7 10c-4-2-7-5-7-10V6zM8.700 11.800l2.400 2.400 4.300-4.600",
+    "bulle": "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M7.500 11.500a5 5 0 0 1 4-4.500",
+    "oeil": "M2.500 12c3-5 6-7 9.500-7s6.500 2 9.500 7c-3 5-6 7-9.500 7s-6.500-2-9.500-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6",
+    "fiole": "M9 3h6M10 3v6l-5.500 9a2 2 0 0 0 1.700 3h11.600a2 2 0 0 0 1.700-3L14 9V3M7.500 15h9",
     "etoile": "M12 4l2.300 5.300 5.700.500-4.300 3.800 1.300 5.600-5-3-5 3 1.300-5.600L4 9.800l5.700-.500z",
     "palette": "M12 3a9 9 0 1 0 0 18c2 0 1.500-2 1-3c-.500-1.500.500-2.500 2-2.500h2.500A3.500 3.500 0 0 0 21 12a9 9 0 0 0-9-9M7.500 12h.01M9.500 8h.01M14.500 8h.01",
 }
@@ -101,6 +105,10 @@ def dessiner(couleur, t):
         ("com.system76.CosmicMonitor", "pouls", "#D3F0E6", "#0F5A45"),
         ("org.seda.Apparence", "palette", t["pale"], t["accent_clair"]),
         ("org.seda.MisesAJour", "maj", t["face"], t["encre"]),
+        ("org.seda.Securite", "bouclier", t["vif"], "#FFFFFF"),
+        ("org.seda.Bulle", "bulle", t["clair"], t["encre"]),
+        ("org.seda.Sentinelle", "oeil", t["face"], t["encre"]),
+        ("org.seda.Labo", "fiole", t["nuit"], t["clair"]),
         ("org.seda.Installer", "disque", t["clair"], t["encre"]),
         ("org.seda.Accueil", "etoile", t["pale"], t["accent_clair"])):
         (applis / f"{nom}.svg").write_text(appli(g, fond, encre))

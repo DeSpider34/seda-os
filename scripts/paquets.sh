@@ -2,14 +2,14 @@
 # Fabrique les paquets Seda (.deb) dans $SEDA_WORK/paquets :
 #   seda-theme   fonds, icônes, police, écran de démarrage
 #   seda-bureau  réglages et outils
-#   seda-cosmic  bureau, explorateur et écran de connexion modifiés
+#   seda-cosmic  bureau, barre, explorateur et écran de connexion modifiés
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 # shellcheck source=config/seda.conf
 . config/seda.conf
 SORTIE="${1:-$SEDA_WORK/paquets}"
 PRODUITS="$SEDA_WORK/atelier/produits"
-PROGRAMMES=(seda seda-gestes seda-copies seda-apparence)
+PROGRAMMES=(seda seda-gestes seda-copies seda-apparence seda-volets seda-bulle seda-sentinelle)
 # Même contenu, mêmes dates : deux constructions identiques donnent le même paquet.
 SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || stat -c %Y config/seda.conf)}"
 export SOURCE_DATE_EPOCH
@@ -52,7 +52,7 @@ rm -rf "$b"/usr/share/{backgrounds,icons,fonts,plymouth}
 mkdir -p "$b/usr/local/bin" "$b/usr/local/sbin"
 for p in "${PROGRAMMES[@]}"; do
     [ -x "target/release/$p" ] || erreur "$p n'est pas compilé. Lance d'abord : make rust"
-    case "$p" in seda-copies) dossier=sbin ;; *) dossier=bin ;; esac
+    case "$p" in seda-copies) dossier=sbin ;; seda-sentinelle) dossier=libexec ;; *) dossier=bin ;; esac
     install -m 755 "target/release/$p" "$b/usr/local/$dossier/$p"
 done
 cat > "$b/usr/share/seda/os-release" <<FIN
@@ -73,7 +73,8 @@ fabriquer seda-bureau
 if [ -x "$PRODUITS/cosmic-comp" ]; then
     c="$tmp/seda-cosmic/usr/local"
     mkdir -p "$c/lib/seda" "$c/bin"
-    install -m 755 "$PRODUITS/cosmic-comp" "$PRODUITS/cosmic-greeter" "$c/lib/seda/"
+    install -m 755 "$PRODUITS/cosmic-comp" "$PRODUITS/cosmic-greeter" "$PRODUITS/cosmic-panel" \
+        "$c/lib/seda/"
     install -m 755 "$PRODUITS/cosmic-files" "$c/bin/"
     fabriquer seda-cosmic
 fi

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Applications
+GenericName=Lanceur
+Comment=Toutes les applis, et la recherche
+Exec=seda-volets lanceur
+Icon=com.system76.CosmicPanelAppButton
+Terminal=false
+Categories=COSMIC;Settings;
+Keywords=recherche;applis;
+StartupNotify=false
+NoDisplay=true

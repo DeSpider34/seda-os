@@ -1,21 +1,25 @@
 diff --git a/i18n/en/cosmic_greeter.ftl b/i18n/en/cosmic_greeter.ftl
-index fa77b09..8ad3535 100644
+index fa77b09..0e49c87 100644
 --- a/i18n/en/cosmic_greeter.ftl
 +++ b/i18n/en/cosmic_greeter.ftl
-@@ -36,3 +36,4 @@ auth-error-credentials = Incorrect password. Please check your keyboard layout a
+@@ -36,3 +36,6 @@ auth-error-credentials = Incorrect password. Please check your keyboard layout a
  auth-error-denied = Access denied.
  auth-error-maxtries = Too many failed authentication attempts.
  auth-error-account = Account is unavailable or disabled.
 +password = Password
++fingerprint-hint = Or touch the fingerprint reader
++fingerprint-unknown = Fingerprint not recognized
 diff --git a/i18n/fr/cosmic_greeter.ftl b/i18n/fr/cosmic_greeter.ftl
-index decd058..db2a7cd 100644
+index decd058..d62d29d 100644
 --- a/i18n/fr/cosmic_greeter.ftl
 +++ b/i18n/fr/cosmic_greeter.ftl
-@@ -36,3 +36,4 @@ auth-error-denied = Accès refusé.
+@@ -36,3 +36,6 @@ auth-error-denied = Accès refusé.
  auth-error-maxtries = Trop de tentatives d'authentification échouées.
  auth-error-account = Compte indisponible ou désactivé.
  on-screen-keyboard = Clavier virtuel
 +password = Mot de passe
++fingerprint-hint = Ou pose ton doigt sur le lecteur
++fingerprint-unknown = Doigt non reconnu
 diff --git a/src/common.rs b/src/common.rs
 index 0a768cf..64077fb 100644
 --- a/src/common.rs
@@ -967,7 +971,7 @@ index 91736b9..1628824 100644
  mod logind;
  
 diff --git a/src/locker.rs b/src/locker.rs
-index 23f538c..135014e 100644
+index 23f538c..813bdf6 100644
 --- a/src/locker.rs
 +++ b/src/locker.rs
 @@ -3,7 +3,6 @@
@@ -1001,20 +1005,23 @@ index 23f538c..135014e 100644
  
  /// Minimum time duration of a PAM attempt.
  ///
-@@ -284,6 +280,7 @@ pub enum Message {
+@@ -284,6 +280,9 @@ pub enum Message {
      Surface(surface::Action<Message>),
      Suspend,
      TimeAppletConfig(TimeAppletConfig),
 +    Volume(Option<&'static str>),
++    /// Le lecteur d'empreintes attend un doigt.
++    Doigt(bool),
      Error(String),
      Lock,
      Unlock,
-@@ -324,41 +321,14 @@ pub struct App {
+@@ -324,41 +323,15 @@ pub struct App {
      inhibit_opt: Option<Arc<OwnedFd>>,
      value_tx_opt: Option<mpsc::Sender<String>>,
      authenticating: bool,
 +    /// Icône du volume, `None` sans son.
 +    volume: Option<&'static str>,
++    doigt: bool,
  }
  
  impl App {
@@ -1055,7 +1062,7 @@ index 23f538c..135014e 100644
              //TODO: move code for custom dropdowns to libcosmic
              let menu_checklist = |label, value, message| {
                  Element::from(
-@@ -416,31 +386,24 @@ impl App {
+@@ -416,31 +389,24 @@ impl App {
                          }))
                          .width(Length::Fixed(240.0));
  
@@ -1100,7 +1107,7 @@ index 23f538c..135014e 100644
              )
              .position(widget::popover::Position::Bottom);
              if matches!(self.dropdown_opt, Some(Dropdown::Keyboard)) {
-@@ -455,215 +418,78 @@ impl App {
+@@ -455,215 +421,80 @@ impl App {
                  input_button = input_button.popup(dropdown_menu(items));
              }
  
@@ -1334,6 +1341,8 @@ index 23f538c..135014e 100644
 +            Some(seda::Message::Erreur(erreur))
 +        } else if self.common.caps_lock {
 +            Some(seda::Message::Info(fl!("caps-lock")))
++        } else if self.doigt {
++            Some(seda::Message::Info(fl!("fingerprint-hint")))
          } else {
 -            menu.into()
 +            None
@@ -1380,15 +1389,16 @@ index 23f538c..135014e 100644
      }
  }
  
-@@ -713,6 +539,7 @@ impl cosmic::Application for App {
+@@ -713,6 +544,8 @@ impl cosmic::Application for App {
              inhibit_opt: None,
              value_tx_opt: None,
              authenticating: false,
 +            volume: None,
++            doigt: false,
          };
  
          let task = if cfg!(feature = "logind") && app.flags.logind_available {
-@@ -754,7 +581,6 @@ impl cosmic::Application for App {
+@@ -754,7 +587,6 @@ impl cosmic::Application for App {
                          tracing::info!("output {}: created", output.id());
  
                          let surface_id = SurfaceId::unique();
@@ -1396,7 +1406,7 @@ index 23f538c..135014e 100644
  
                          if let Some(old_surface_id) =
                              self.common.surface_ids.insert(output.clone(), surface_id)
-@@ -768,10 +594,6 @@ impl cosmic::Application for App {
+@@ -768,10 +600,6 @@ impl cosmic::Application for App {
                              return Task::none();
                          }
  
@@ -1407,7 +1417,7 @@ index 23f538c..135014e 100644
                          let size = if let Some((w, h)) =
                              output_info_opt.as_ref().and_then(|info| info.logical_size)
                          {
-@@ -782,15 +604,9 @@ impl cosmic::Application for App {
+@@ -782,15 +610,9 @@ impl cosmic::Application for App {
                          match output_info_opt {
                              Some(output_info) => match output_info.name {
                                  Some(output_name) => {
@@ -1423,7 +1433,7 @@ index 23f538c..135014e 100644
                                      self.common.surface_images.remove(&surface_id);
                                      self.common.update_wallpapers(&self.flags.user_data);
                                      let text_input_id =
-@@ -811,43 +627,11 @@ impl cosmic::Application for App {
+@@ -811,43 +633,11 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -1467,7 +1477,7 @@ index 23f538c..135014e 100644
                          if matches!(self.state, State::Locked { .. }) {
                              return cosmic::task::message(cosmic::Action::Surface(
                                  cosmic::surface::action::lock(
-@@ -860,8 +644,7 @@ impl cosmic::Application for App {
+@@ -860,8 +650,7 @@ impl cosmic::Application for App {
                                      output,
                                      None::<fn() -> cosmic::Element<'static, cosmic::Action<Message>>>,
                                  ),
@@ -1477,7 +1487,7 @@ index 23f538c..135014e 100644
                          }
                      }
                      OutputEvent::Removed => {
-@@ -869,7 +652,6 @@ impl cosmic::Application for App {
+@@ -869,7 +658,6 @@ impl cosmic::Application for App {
                          match self.common.surface_ids.remove(&output) {
                              Some(surface_id) => {
                                  self.common.surface_images.remove(&surface_id);
@@ -1485,7 +1495,7 @@ index 23f538c..135014e 100644
                                  self.common.window_size.remove(&surface_id);
                                  if let Some(n) = self.common.surface_names.remove(&surface_id) {
                                      self.common.text_input_ids.remove(&n);
-@@ -892,17 +674,12 @@ impl cosmic::Application for App {
+@@ -892,17 +680,12 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -1509,7 +1519,7 @@ index 23f538c..135014e 100644
  
                          tracing::info!("output {}: info update", output.id());
                      }
-@@ -939,6 +716,24 @@ impl cosmic::Application for App {
+@@ -939,6 +722,63 @@ impl cosmic::Application for App {
                                      }
                                  };
  
@@ -1531,24 +1541,66 @@ index 23f538c..135014e 100644
 +                                    }
 +                                };
 +
++                                // Empreinte, si la personne l'a choisie dans Sécurité. Elle
++                                // attend à côté du mot de passe, qui marche toujours.
++                                let empreinte_future = {
++                                    let username = username.clone();
++                                    let mut output = msg_tx.clone();
++                                    async move {
++                                        let mut suivi = crate::seda::SuiviEmpreinte::default();
++                                        while suivi.continuer() {
++                                            let _ = output
++                                                .send(cosmic::Action::App(Message::Doigt(true)))
++                                                .await;
++                                            let debut = std::time::Instant::now();
++                                            let qui = username.clone();
++                                            let r = task::spawn_blocking(move || {
++                                                crate::seda::verifier_empreinte(&qui)
++                                            })
++                                            .await;
++                                            let Ok(r) = r else { break };
++                                            if r.is_ok() {
++                                                let _ = output
++                                                    .send(cosmic::Action::App(Message::Unlock))
++                                                    .await;
++                                                return;
++                                            }
++                                            if suivi.noter(r.err(), debut.elapsed()) {
++                                                let _ = output
++                                                    .send(cosmic::Action::App(Message::Error(
++                                                        fl!("fingerprint-unknown"),
++                                                    )))
++                                                    .await;
++                                            }
++                                            tokio::time::sleep(suivi.pause()).await;
++                                        }
++                                        let _ = output
++                                            .send(cosmic::Action::App(Message::Doigt(false)))
++                                            .await;
++                                    }
++                                };
++
                                  let pam_future = async {
                                      loop {
                                          let attempt_start = tokio::time::Instant::now();
-@@ -988,7 +783,12 @@ impl cosmic::Application for App {
+@@ -986,9 +826,15 @@ impl cosmic::Application for App {
+                                     }
+                                 };
  
++                                futures::pin_mut!(empreinte_future);
                                  futures::pin_mut!(heartbeat_future);
                                  futures::pin_mut!(pam_future);
 -                                futures::future::select(heartbeat_future, pam_future).await;
 +                                futures::pin_mut!(volume_future);
 +                                futures::future::select(
-+                                    futures::future::join(heartbeat_future, volume_future),
++                                    futures::future::join3(heartbeat_future, volume_future, empreinte_future),
 +                                    pam_future,
 +                                )
 +                                .await;
                              },
                          ))
                          .abortable();
-@@ -1017,44 +817,6 @@ impl cosmic::Application for App {
+@@ -1017,44 +863,6 @@ impl cosmic::Application for App {
                                  None::<fn() -> cosmic::Element<'static, cosmic::Action<Message>>>,
                              ),
                          )));
@@ -1593,7 +1645,7 @@ index 23f538c..135014e 100644
                      }
                      return Task::batch(commands);
                  }
-@@ -1064,8 +826,6 @@ impl cosmic::Application for App {
+@@ -1064,8 +872,6 @@ impl cosmic::Application for App {
  
                      let mut commands = Vec::new();
                      for surface_id in self.common.surface_ids.values() {
@@ -1602,15 +1654,16 @@ index 23f538c..135014e 100644
                          commands.push(destroy_lock_surface(*surface_id));
                      }
                      if cfg!(feature = "logind") && self.flags.logind_available {
-@@ -1140,6 +900,7 @@ impl cosmic::Application for App {
+@@ -1140,6 +946,8 @@ impl cosmic::Application for App {
                          cosmic::task::message(cosmic::Action::App(Message::Error(err.to_string())))
                      });
              }
 +            Message::Volume(volume) => self.volume = volume,
++            Message::Doigt(attendu) => self.doigt = attendu,
              Message::TimeAppletConfig(config) => {
                  self.flags.user_data.time_applet_config = config;
              }
-@@ -1196,8 +957,6 @@ impl cosmic::Application for App {
+@@ -1196,8 +1004,6 @@ impl cosmic::Application for App {
                          let mut commands = Vec::with_capacity(self.common.surface_ids.len() + 1);
  
                          for surface_id in self.common.surface_ids.values() {
@@ -1619,7 +1672,7 @@ index 23f538c..135014e 100644
                              commands.push(destroy_lock_surface(*surface_id));
                          }
  
-@@ -1228,8 +987,8 @@ impl cosmic::Application for App {
+@@ -1228,8 +1034,8 @@ impl cosmic::Application for App {
      }
  
      /// Creates a view after each update.
@@ -1632,10 +1685,10 @@ index 23f538c..135014e 100644
      fn subscription(&self) -> Subscription<Self::Message> {
 diff --git a/src/seda.rs b/src/seda.rs
 new file mode 100644
-index 0000000..7f4b03a
+index 0000000..a7e3304
 --- /dev/null
 +++ b/src/seda.rs
-@@ -0,0 +1,488 @@
+@@ -0,0 +1,588 @@
 +//! Écran de connexion et de verrouillage de Seda OS : grande heure en haut, compte et
 +//! mot de passe en bas, sur le fond d'écran. Partagé par les deux écrans.
 +
@@ -1644,8 +1697,10 @@ index 0000000..7f4b03a
 +use cosmic::iced::{Alignment, Background, Border, Color, ContentFit, Length, Size, font};
 +use cosmic::widget::text_input::Appearance;
 +use cosmic::{Element, theme, widget};
++use std::ffi::{CStr, CString};
 +use std::path::{Path, PathBuf};
 +use std::sync::LazyLock;
++use std::time::Duration;
 +
 +const FONDS: &str = "/usr/share/backgrounds/seda";
 +const FOND: &str = "/usr/share/backgrounds/seda/seda-sombre.jpg";
@@ -1679,6 +1734,77 @@ index 0000000..7f4b03a
 +    match std::fs::read(FOND) {
 +        Ok(octets) => Image::from_bytes(octets),
 +        Err(_) => Image::from_bytes(include_bytes!("../res/background.png").as_slice()),
++    }
++}
++
++/// Créé par le centre de sécurité, qui tourne en root pour cela.
++const EMPREINTE: &str = "/etc/seda/empreinte-ecran";
++/// Doigts refusés d'affilée avant d'exiger le mot de passe.
++const ESSAIS: u8 = 5;
++/// Réponses vides avant d'abandonner. Au réveil, le lecteur met quelques secondes à revenir.
++const ABSENCES: u8 = 6;
++
++/// Décide si le lecteur doit encore attendre un doigt.
++#[derive(Debug, Default)]
++pub struct SuiviEmpreinte {
++    refus: u8,
++    absences: u8,
++}
++
++impl SuiviEmpreinte {
++    pub fn continuer(&self) -> bool {
++        self.refus < ESSAIS && self.absences < ABSENCES && Path::new(EMPREINTE).exists()
++    }
++
++    /// De plus en plus longue tant que le lecteur ne répond pas.
++    pub fn pause(&self) -> Duration {
++        Duration::from_millis(500 + 1500 * u64::from(self.absences))
++    }
++
++    /// Vrai si un doigt a été posé et refusé.
++    pub fn noter(&mut self, erreur: Option<pam_client::ErrorCode>, duree: Duration) -> bool {
++        use pam_client::ErrorCode::{AUTH_ERR, MAXTRIES};
++        if matches!(erreur, Some(AUTH_ERR | MAXTRIES)) {
++            self.refus += 1;
++            return true;
++        }
++        // Une réponse immédiate veut dire « pas de lecteur » ou « aucun doigt enregistré ».
++        // Une longue attente sans doigt est normale.
++        if duree < Duration::from_secs(3) {
++            self.absences += 1;
++        } else {
++            self.absences = 0;
++        }
++        false
++    }
++}
++
++/// N'écoute que le lecteur : toute question de PAM est refusée.
++struct Muet;
++
++impl pam_client::ConversationHandler for Muet {
++    fn prompt_echo_on(&mut self, _: &CStr) -> Result<CString, pam_client::ErrorCode> {
++        Err(pam_client::ErrorCode::CONV_ERR)
++    }
++    fn prompt_echo_off(&mut self, _: &CStr) -> Result<CString, pam_client::ErrorCode> {
++        Err(pam_client::ErrorCode::CONV_ERR)
++    }
++    fn text_info(&mut self, _: &CStr) {}
++    fn error_msg(&mut self, _: &CStr) {}
++}
++
++/// Attend un doigt, une vingtaine de secondes. Le service PAM « seda-empreinte » ne
++/// connaît que le lecteur, puis vérifie que le compte est valable.
++pub fn verifier_empreinte(personne: &str) -> Result<(), pam_client::ErrorCode> {
++    let mut pam = pam_client::Context::new("seda-empreinte", Some(personne), Muet)
++        .map_err(|e| e.code())?;
++    pam.authenticate(pam_client::Flag::NONE)
++        .map_err(|e| e.code())?;
++    pam.acct_mgmt(pam_client::Flag::NONE).map_err(|e| e.code())?;
++    // PAM peut changer de compte en route : seul celui qui a verrouillé peut ouvrir.
++    match pam.user() {
++        Ok(u) if u == personne => Ok(()),
++        _ => Err(pam_client::ErrorCode::PERM_DENIED),
 +    }
 +}
 +
@@ -2048,6 +2174,33 @@ index 0000000..7f4b03a
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
++
++    #[test]
++    fn cinq_doigts_refuses_puis_mot_de_passe() {
++        use pam_client::ErrorCode::{AUTH_ERR, AUTHINFO_UNAVAIL};
++        let long = Duration::from_secs(20);
++        let mut s = SuiviEmpreinte::default();
++        for i in 1..=ESSAIS {
++            // Attendre sans doigt n'efface pas les refus.
++            assert!(!s.noter(Some(AUTHINFO_UNAVAIL), long));
++            assert!(s.noter(Some(AUTH_ERR), long));
++            assert_eq!(s.refus, i);
++        }
++        assert!(!s.continuer());
++    }
++
++    #[test]
++    fn un_lecteur_absent_est_abandonne() {
++        use pam_client::ErrorCode::AUTHINFO_UNAVAIL;
++        let mut s = SuiviEmpreinte::default();
++        for _ in 0..ABSENCES {
++            s.noter(Some(AUTHINFO_UNAVAIL), Duration::from_millis(5));
++        }
++        assert_eq!(s.absences, ABSENCES);
++        assert!(!s.continuer());
++        s.noter(Some(AUTHINFO_UNAVAIL), Duration::from_secs(20));
++        assert_eq!(s.absences, 0);
++    }
 +
 +    #[test]
 +    fn invite_lisible() {

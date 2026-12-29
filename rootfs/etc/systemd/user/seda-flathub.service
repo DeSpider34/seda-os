@@ -1,0 +1,14 @@
+[Unit]
+Description=Ajoute Flathub aux sources du magasin
+ConditionUser=!@system
+ConditionPathExists=!%h/.local/share/flatpak/repo/flathub.trustedkeys.gpg
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/seda-flathub
+# Pas encore de réseau : nouvel essai une minute plus tard.
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=default.target

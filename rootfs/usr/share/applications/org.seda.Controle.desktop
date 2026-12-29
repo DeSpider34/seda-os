@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Centre de contrôle
+GenericName=Réglages rapides
+Comment=Wi-Fi, Bluetooth, son, luminosité et énergie
+Exec=seda-volets controle
+Icon=org.seda.Controle-symbolic
+Terminal=false
+Categories=COSMIC;Settings;
+Keywords=réglages;volume;luminosité;
+StartupNotify=false
+NoDisplay=true

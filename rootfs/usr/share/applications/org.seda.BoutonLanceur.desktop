@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Bouton du lanceur
+Comment=Ouvre toutes les applis
+Exec=cosmic-panel-button org.seda.Lanceur
+Icon=com.system76.CosmicPanelAppButton
+Terminal=false
+Categories=COSMIC;
+Keywords=COSMIC;Applet;Seda;
+StartupNotify=true
+NoDisplay=true
+X-CosmicApplet=true
+X-OverflowPriority=10

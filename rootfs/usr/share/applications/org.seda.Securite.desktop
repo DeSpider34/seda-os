@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sécurité
+GenericName=Centre de sécurité
+Comment=Ce qui protège l'ordinateur, et l'empreinte digitale
+Exec=seda-apparence securite
+Icon=org.seda.Securite
+Terminal=false
+Categories=COSMIC;Settings;
+Keywords=pare-feu;chiffrement;empreinte;doigt;antivirus;protection;Secure Boot;Seda;
+StartupNotify=true

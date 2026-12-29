@@ -1,0 +1,11 @@
+[Unit]
+Description=Mises à jour des applis Flatpak, une fois par jour
+ConditionUser=!@system
+
+[Timer]
+OnStartupSec=15min
+OnUnitActiveSec=1d
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

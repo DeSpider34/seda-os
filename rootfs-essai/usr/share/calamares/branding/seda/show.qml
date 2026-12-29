@@ -40,7 +40,7 @@ Presentation {
 
     Repere { titre: "Seda s'installe"; detail: "Quelques minutes suffisent. Ton ordinateur redémarrera ensuite sur ton nouveau système." }
     Repere { titre: "Toutes tes fenêtres d'un coup"; detail: "Appuie sur la touche Super : le bureau s'éloigne et montre tout ce qui est ouvert." }
-    Repere { titre: "À ton goût"; detail: "Huit couleurs, clair ou sombre, plusieurs animations : tout se règle dans Apparence." }
+    Repere { titre: "À ton goût"; detail: "Huit couleurs, clair ou sombre, plusieurs animations : tout se règle dans Apparence Seda." }
     Repere { titre: "Une mise à jour ratée ? Reviens en arrière"; detail: "Une copie du système est faite avant chaque mise à jour. Tu la retrouves dans le menu de démarrage. Tes documents ne bougent pas." }
     Repere { titre: "Tes données restent à toi"; detail: "Avec le chiffrement, un ordinateur perdu ou volé ne livre rien sans ta phrase de passe." }
 

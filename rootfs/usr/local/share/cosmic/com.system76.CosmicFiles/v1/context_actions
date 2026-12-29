@@ -1,0 +1,8 @@
+[
+    (
+        name: "Ouvrir dans une bulle",
+        confirm: false,
+        selection: Files,
+        steps: ["/usr/local/bin/seda-bulle %f"],
+    ),
+]

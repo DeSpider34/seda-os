@@ -23,6 +23,7 @@ sed -i 's/^update_initramfs=.*/update_initramfs=yes/' "$conf"
 rm -rf /etc/calamares /usr/share/calamares /etc/casper.conf
 rm -f /etc/systemd/system/casper-md5check.service /etc/systemd/system/seda-live-session.service /usr/local/libexec/seda-live-session \
     /usr/local/bin/seda-installer /usr/local/libexec/seda-installer-root \
+    /etc/systemd/system/casper.service.d/seda.conf /usr/local/libexec/seda-retirer-cle \
     /usr/share/applications/org.seda.Installer.desktop /usr/share/polkit-1/actions/org.seda.installer.policy
 
 # TRIM à travers le chiffrement, comme sur Ubuntu : le SSD reste rapide.

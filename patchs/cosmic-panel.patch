@@ -1,0 +1,33 @@
+diff --git a/cosmic-panel-bin/src/xdg_shell_wrapper/client/handlers/keyboard.rs b/cosmic-panel-bin/src/xdg_shell_wrapper/client/handlers/keyboard.rs
+index 33d7cb9..2161330 100644
+--- a/cosmic-panel-bin/src/xdg_shell_wrapper/client/handlers/keyboard.rs
++++ b/cosmic-panel-bin/src/xdg_shell_wrapper/client/handlers/keyboard.rs
+@@ -264,7 +264,7 @@ impl KeyboardHandler for GlobalState {
+         keyboard: &sctk::reexports::client::protocol::wl_keyboard::WlKeyboard,
+         _serial: u32,
+         modifiers: sctk::seat::keyboard::Modifiers,
+-        _: RawModifiers,
++        raw: RawModifiers,
+         _: u32,
+     ) {
+         let Some(kbd) = self
+@@ -285,6 +285,11 @@ impl KeyboardHandler for GlobalState {
+         state.logo = modifiers.logo;
+         state.num_lock = modifiers.num_lock;
+         state.shift = modifiers.shift;
++        // Seda : AltGr (Mod5) et le niveau 5 (Mod3) manquaient, donc « @ » ne s'écrivait
++        // dans aucune fenêtre de la barre, comme celle du mot de passe Wi-Fi.
++        let actifs = raw.depressed | raw.latched | raw.locked;
++        state.iso_level3_shift = actifs & MOD5 != 0;
++        state.iso_level5_shift = actifs & MOD3 != 0;
+ 
+         kbd.set_modifier_state(state);
+         kbd.advertise_modifier_state(self);
+@@ -292,3 +297,7 @@ impl KeyboardHandler for GlobalState {
+ }
+ 
+ delegate_keyboard!(GlobalState);
++
++/// Positions fixées par le protocole X11, reprises par toutes les dispositions xkb.
++const MOD3: u32 = 1 << 5;
++const MOD5: u32 = 1 << 7;

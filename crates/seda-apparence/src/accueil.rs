@@ -43,7 +43,7 @@ struct Accueil {
 struct Dessins {
     toile: widget::svg::Handle,
     modes: [widget::svg::Handle; 2],
-    dispositions: [widget::svg::Handle; 2],
+    dispositions: [widget::svg::Handle; 3],
     couleurs: Vec<(Couleur, widget::svg::Handle)>,
 }
 
@@ -57,7 +57,7 @@ impl Dessins {
         Self {
             toile: svg(vignettes::toile(p)),
             modes: [bureau(Mode::Sombre, d), bureau(Mode::Clair, d)],
-            dispositions: [bureau(etat.mode, Disposition::Dock), bureau(etat.mode, Disposition::Barre)],
+            dispositions: [bureau(etat.mode, Disposition::Dock), bureau(etat.mode, Disposition::Barre), bureau(etat.mode, Disposition::Toile)],
             couleurs: Couleur::toutes()
                 .map(|c| {
                     let choisie = etat.couleur == Some(c);
@@ -105,7 +105,7 @@ impl Accueil {
             "Tu essaies Seda depuis la clé : rien n'est modifié sur cet ordinateur, et rien n'est gardé \
              après l'arrêt. Installe-le quand tu veux."
         } else {
-            "Une minute pour le mettre à ton goût. Tout se change ensuite dans Apparence."
+            "Une minute pour le mettre à ton goût. Tout se change ensuite dans Apparence Seda."
         };
         let mut page = widget::column::with_capacity(4)
             .push(widget::svg(self.dessins.toile.clone()).width(Length::Fixed(116.0)).height(Length::Fixed(116.0)))
@@ -155,12 +155,13 @@ impl Accueil {
         widget::column::with_capacity(3)
             .push(widget::text::title3("Où ranger tes applis ?"))
             .push(
-                widget::row::with_capacity(2)
+                widget::row::with_capacity(3)
                     .push(carte(0, "Barre en haut, dock en bas", Disposition::Dock))
                     .push(carte(1, "Une seule barre en bas", Disposition::Barre))
-                    .spacing(16),
+                    .push(carte(2, "L'Orbe, en cercle", Disposition::Toile))
+                    .spacing(12),
             )
-            .push(widget::text::caption("Animations, Alt+Tab et effet de verre : dans l'appli Apparence."))
+            .push(widget::text::caption("Animations, Alt+Tab et effet de verre : dans l'appli Apparence Seda."))
             .spacing(18)
             .into()
     }

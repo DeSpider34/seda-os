@@ -1,0 +1,42 @@
+[Unit]
+Description=Sentinelle de Seda OS : réseau des applis
+# Les règles sont en place avant l'ouverture d'une session.
+Before=display-manager.service cosmic-greeter.service
+After=local-fs.target
+
+[Service]
+ExecStart=/usr/local/libexec/seda-sentinelle
+Restart=always
+RestartSec=2
+StateDirectory=seda-sentinelle
+StateDirectoryMode=0700
+RuntimeDirectory=seda-sentinelle
+
+# Ce service ne sait que lire les groupes d'applis et écrire des règles réseau.
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

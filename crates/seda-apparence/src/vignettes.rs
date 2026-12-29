@@ -22,6 +22,8 @@ pub fn bureau(mode: Mode, disposition: Disposition, palette: &Palette) -> String
             hex(p.surface_claire),
         ),
     };
+    // Sur la toile, pas de fenêtre : on voit le bureau lui-même.
+    let sans_fenetre = disposition == Disposition::Toile;
     let barres = match disposition {
         Disposition::Dock => format!(
             r#"<rect x="6" y="5" width="196" height="8" rx="4" fill="{verre}"/>
@@ -30,6 +32,7 @@ pub fn bureau(mode: Mode, disposition: Disposition, palette: &Palette) -> String
 <rect x="64" y="108" width="80" height="16" rx="6" fill="{verre}"/>{}"#,
             applis(70.0, 111.0, accent, trait_)
         ),
+        Disposition::Toile => roue(accent, trait_, &verre),
         Disposition::Barre => format!(
             r#"<rect x="6" y="108" width="196" height="16" rx="6" fill="{verre}"/>
 <rect x="10" y="111" width="10" height="10" rx="3" fill="{accent}"/>{}
@@ -37,19 +40,49 @@ pub fn bureau(mode: Mode, disposition: Disposition, palette: &Palette) -> String
             applis(70.0, 111.0, accent, trait_)
         ),
     };
+    let fenetres = if sans_fenetre { String::new() } else { format!(
+        r#"<rect x="38" y="26" width="92" height="66" rx="7" fill="{fenetre}"/><rect x="38" y="26" width="24" height="66" rx="7" fill="{verre}"/>
+<rect x="43" y="33" width="14" height="4" rx="2" fill="{accent}"/><rect x="43" y="41" width="12" height="3" rx="1.5" fill="{trait_}"/><rect x="43" y="48" width="13" height="3" rx="1.5" fill="{trait_}"/>
+<g fill="{accent}"><rect x="70" y="40" width="14" height="10" rx="2.5"/><rect x="90" y="40" width="14" height="10" rx="2.5"/><rect x="110" y="40" width="14" height="10" rx="2.5"/><rect x="70" y="60" width="14" height="10" rx="2.5"/></g>
+<rect x="106" y="58" width="66" height="42" rx="7" fill="{t}"/><path transform="translate(121 79)" d="{TOILE}" stroke="{a}" stroke-width="1.4" stroke-linecap="round"/>
+<g fill="{a}"><rect x="135" y="72" width="26" height="2.6" rx="1.3"/><rect x="135" y="78" width="20" height="2.6" rx="1.3"/><rect x="135" y="84" width="23" height="2.6" rx="1.3"/></g>"#,
+        t = hex(if mode == Mode::Sombre { p.term_sombre } else { p.term_clair }),
+        a = hex(p.accent_sombre),
+    ) };
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 130"><defs><clipPath id="c"><rect width="208" height="130" rx="12"/></clipPath></defs><g clip-path="url(#c)"><rect width="208" height="130" fill="{fond}"/>
 <path d="M-10 140C40 130 70 90 90 50S140-10 220-12V20C160 20 135 50 118 80S60 150-10 170Z" fill="{pli}" opacity="{force}"/>
 <path d="M-10 140C40 130 70 90 90 50S140-10 220-12" fill="none" stroke="{eclat}" stroke-width="2" opacity=".75"/>
-<rect x="38" y="26" width="92" height="66" rx="7" fill="{fenetre}"/><rect x="38" y="26" width="24" height="66" rx="7" fill="{verre}"/>
-<rect x="43" y="33" width="14" height="4" rx="2" fill="{accent}"/><rect x="43" y="41" width="12" height="3" rx="1.5" fill="{trait_}"/><rect x="43" y="48" width="13" height="3" rx="1.5" fill="{trait_}"/>
-<g fill="{accent}"><rect x="70" y="40" width="14" height="10" rx="2.5"/><rect x="90" y="40" width="14" height="10" rx="2.5"/><rect x="110" y="40" width="14" height="10" rx="2.5"/><rect x="70" y="60" width="14" height="10" rx="2.5"/></g>
-<rect x="106" y="58" width="66" height="42" rx="7" fill="{t}"/><path transform="translate(121 79)" d="{TOILE}" stroke="{a}" stroke-width="1.4" stroke-linecap="round"/>
-<g fill="{a}"><rect x="135" y="72" width="26" height="2.6" rx="1.3"/><rect x="135" y="78" width="20" height="2.6" rx="1.3"/><rect x="135" y="84" width="23" height="2.6" rx="1.3"/></g>
-{barres}</g></svg>"#,
-        t = hex(if mode == Mode::Sombre { p.term_sombre } else { p.term_clair }),
-        a = hex(p.accent_sombre),
+{fenetres}{barres}</g></svg>"#
     )
+}
+
+/// Petite toile : huit applis en cercle autour du centre.
+fn roue(accent: &str, autre: &str, centre: &str) -> String {
+    let point = |r: f32, i: u8| {
+        let a = f32::from(i) * std::f32::consts::FRAC_PI_4;
+        (104.0 + r * a.sin(), 65.0 - r * a.cos())
+    };
+    let mut s = String::new();
+    for r in [22.0_f32, 40.0, 56.0] {
+        s.push_str(&format!(r#"<path d="M104 {:.1}"#, 65.0 - r));
+        for i in 0..8 {
+            let a = (f32::from(i) + 0.5) * std::f32::consts::FRAC_PI_4;
+            let (x, y) = point(r, i + 1);
+            s.push_str(&format!("Q{:.1} {:.1} {x:.1} {y:.1}", 104.0 + r * 0.8 * a.sin(), 65.0 - r * 0.8 * a.cos()));
+        }
+        s.push_str(&format!(r#"" fill="none" stroke="{accent}" stroke-width=".8" opacity=".6"/>"#));
+    }
+    for i in 0..8 {
+        let ((x, y), (a, b)) = (point(62.0, i), point(40.0, i));
+        let couleur = if i % 2 == 0 { accent } else { autre };
+        s.push_str(&format!(
+            r#"<path d="M104 65L{x:.1} {y:.1}" stroke="{accent}" stroke-width=".8" opacity=".5"/><rect x="{:.1}" y="{:.1}" width="12" height="12" rx="3.6" fill="{couleur}"/>"#,
+            a - 6.0, b - 6.0
+        ));
+    }
+    s.push_str(&format!(r#"<circle cx="104" cy="65" r="14" fill="{centre}" stroke="{accent}" stroke-width=".9"/>"#));
+    s
 }
 
 fn applis(x: f32, y: f32, accent: &str, autre: &str) -> String {

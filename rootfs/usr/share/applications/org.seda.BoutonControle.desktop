@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Bouton du centre de contrôle
+Comment=Ouvre les réglages rapides
+Exec=cosmic-panel-button org.seda.Controle
+Icon=org.seda.Controle-symbolic
+Terminal=false
+Categories=COSMIC;
+Keywords=COSMIC;Applet;Seda;
+StartupNotify=true
+NoDisplay=true
+X-CosmicApplet=true
+X-OverflowPriority=10

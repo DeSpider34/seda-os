@@ -32,17 +32,31 @@ Puis `systemctl --user restart seda-gestes`. La liste des actions est dans `/etc
 
 | Raccourci | Action |
 |---|---|
-| `Super` | Toutes les fenêtres ouvertes (réglable dans Apparence) |
-| `Super+Espace` | Recherche |
-| `Super+A` | Toutes les applis |
+| `Super` | Toutes les fenêtres ouvertes (réglable dans Apparence Seda) |
+| `Super+Espace` ou `Super+A` | Lanceur : applis, recherche, calcul, fichiers |
+| `Super+V` | Presse-papiers : flèches, `Entrée` colle, `Suppr` oublie |
 | `Super+W` | Vue des espaces de travail |
 | `Super+Entrée` ou `Super+T` | Terminal |
 | `Super+E` ou `Super+F` | Fichiers |
 | `Super+B` | Navigateur |
 | `Super+C` | Éditeur de texte |
+| `Super+Maj+C` | Centre de contrôle |
 | `Super+Maj+I` | Réglages |
 | `Ctrl+Maj+Échap` | Moniteur système |
 | `Super+Échap` | Verrouiller |
+
+### Avec l'Orbe
+
+| Raccourci | Action |
+|---|---|
+| `Super` maintenue | Ouvre la roue. Relâcher ouvre l'appli choisie |
+| `Super+Z` `E` `D` `C` `X` `W` `Q` `A` | L'appli du fil : en haut, puis dans le sens des aiguilles |
+| La même touche encore, ou `Haut` | Plus loin sur le fil : dossiers, pages, nouvelle fenêtre |
+| `Gauche` / `Droite` | Tourner la roue |
+| `Échap` | Fermer la roue |
+| Une lettre, sur le bureau vide | Recherche |
+
+Dans cette disposition, `Super+Q` ne ferme plus la fenêtre : utilise `Alt+F4`. `Super+E`, `W`, `X`, `C` et `A` ouvrent aussi l'appli de leur fil. L'appui bref sur `Super` montre toujours les fenêtres.
 
 | Fenêtres | Action |
 |---|---|
@@ -76,11 +90,12 @@ Puis `systemctl --user restart seda-gestes`. La liste des actions est dans `/etc
 
 | Raccourci | Action |
 |---|---|
+| Clic droit, « Ouvrir dans une bulle » | Ouvre le fichier dans un espace jetable |
 | `Ctrl+3` / `Ctrl+4` | Galerie / Colonnes |
 | `Ctrl+1` / `Ctrl+2` | Liste / Grille |
 | `F4` | Ouvrir ou fermer le terminal |
 | `Ctrl+F` | Chercher, ou aller à une adresse (`/etc`, `~/Images`) |
-| `Espace` | Aperçu en grand |
+| `Espace` | Aperçu rapide : images, vidéos, PDF, textes, dossiers. Les flèches passent au suivant, `Espace` ou `Échap` ferme |
 | `Gauche` / `Droite` en colonnes | Remonter / ouvrir le dossier |
 | `Ctrl+T`, `Ctrl+W` | Nouvel onglet, fermer l'onglet |
 

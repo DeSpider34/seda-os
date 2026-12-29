@@ -1,21 +1,24 @@
 [package]
 name = "seda-apparence"
-version = "0.4.0"
+version = "0.5.1"
 edition = "2024"
 license = "GPL-3.0-only"
-description = "Fenêtre « Apparence » de Seda OS"
+description = "Fenêtres de réglage de Seda OS"
 publish = false
 
 [dependencies]
+futures = "0.3"
 seda = { path = "../seda" }
-tokio = { version = "1", features = ["process", "rt"] }
+seda-sentinelle = { path = "../seda-sentinelle" }
+rustix = { version = "1", features = ["process"] }
+tokio = { version = "1", features = ["io-util", "process", "rt", "time"] }
 
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"
 rev = "ea55b4848667f4ade977f81b302cf72e6a99e9b4"
 default-features = false
 # Rendu logiciel : une si petite fenêtre s'ouvre plus vite sans carte graphique.
-features = ["winit", "tokio", "a11y", "dbus-config", "wayland", "multi-window"]
+features = ["winit", "tokio", "a11y", "dbus-config", "wayland", "multi-window", "desktop", "xdg-portal"]
 
 [features]
 # Pour essayer la fenêtre hors de COSMIC, sous X11.

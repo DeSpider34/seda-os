@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Bulle
+GenericName=Espace jetable
+Comment=Ouvrir un lien ou un fichier douteux sans risque
+Exec=seda-apparence bulle
+Icon=org.seda.Bulle
+Terminal=false
+Categories=COSMIC;System;Security;
+Keywords=isoler;sandbox;suspect;douteux;virus;lien;pièce jointe;hameçonnage;phishing;jetable;Seda;
+StartupNotify=true

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Installateur, menu de démarrage et paquets : cohérence, sans toucher à un disque."""
+import os
 import re
 import shutil
 import subprocess
@@ -108,7 +109,7 @@ xml.dom.minidom.parse(str(E / "usr/share/polkit-1/actions/org.seda.installer.pol
 if node := shutil.which("node"):
     regle = (RACINE / "rootfs/usr/share/polkit-1/rules.d/60-seda-maj.rules").read_text()
     essai = """
-const R = {NOT_HANDLED: 0, YES: 1, AUTH_ADMIN_KEEP: 3}; let f;
+const R = {NOT_HANDLED: 0, YES: 1, AUTH_SELF_KEEP: 2, AUTH_ADMIN_KEEP: 3}; let f;
 const polkit = {Result: R, addRule: (x) => { f = x; }};
 %s
 const a = (unit, verb, id) => ({id: id || "org.freedesktop.systemd1.manage-units", lookup: (k) => ({unit, verb})[k]});
@@ -121,7 +122,39 @@ verifier(f(a("ssh.service", "start"), moi), R.NOT_HANDLED, "autre service");
 verifier(f(a("seda-maj.service", "start", "autre.action"), moi), R.NOT_HANDLED, "autre action");
 verifier(f(a("seda-maj.service", "start"), {...moi, active: false}), R.NOT_HANDLED, "à distance");
 verifier(f(a("seda-maj.service", "start"), {...moi, isInGroup: () => false}), R.AUTH_ADMIN_KEEP, "sans sudo");
+for (const x of ["parefeu", "correctifs", "sans-empreinte-ecran", "sans-empreinte-sudo"])
+    verifier(f(a(`seda-securite@${x}.service`, "start"), moi), R.YES, x);
+for (const x of ["sans-ssh", "empreinte-ecran", "empreinte-sudo"])
+    verifier(f(a(`seda-securite@${x}.service`, "start"), moi), R.AUTH_SELF_KEEP, x);
+verifier(f(a("seda-securite@autre.service", "start"), moi), R.NOT_HANDLED, "action inconnue");
 """ % regle
     r = subprocess.run([node, "-e", essai], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+# --- Centre de sécurité : chaque action a son droit, et sudo garde toujours le mot de passe.
+aide = RACINE / "rootfs/usr/local/libexec/seda-securite"
+actions = set(re.findall(r"^    ([a-z-]+)\)", aide.read_text(), re.M))
+regle = (RACINE / "rootfs/usr/share/polkit-1/rules.d/60-seda-maj.rules").read_text()
+assert actions == set(re.findall(r"seda-securite@([a-z-]+)\.service", regle)), actions
+with tempfile.TemporaryDirectory() as t:
+    t = Path(t)
+    # Le vrai script, sans la vérification de root ni les droits d'écriture dans /etc.
+    essai = t / "aide"
+    essai.write_text(aide.read_text().replace('[ "$(id -u)" = 0 ] ||', "true ||"))
+    env = {**os.environ, "SEDA_PAM_SUDO": str(t / "sudo"), "SEDA_TEMOINS": str(t / "temoins")}
+    lancer = lambda *a: subprocess.run(["bash", str(essai), *a], env=env, capture_output=True, text=True).returncode
+    depart = "#%PAM-1.0\nsession required pam_env.so\n@include common-auth\n@include common-account\n"
+    (t / "sudo").write_text(depart)
+    for _ in range(2):  # deux fois : la ligne ne doit pas se répéter
+        assert lancer("empreinte-sudo") == 0
+    lu = (t / "sudo").read_text()
+    assert lu.count("pam_fprintd") == 1 and lu.index("pam_fprintd") < lu.index("@include common-auth")
+    assert "sufficient" in lu and (t / "temoins/empreinte-sudo").exists()
+    assert lancer("sans-empreinte-sudo") == 0
+    assert (t / "sudo").read_text() == depart and not (t / "temoins/empreinte-sudo").exists()
+    (t / "sudo").write_text("auth required autre.so\n")
+    assert lancer("empreinte-sudo") != 0
+    assert (t / "sudo").read_text() == "auth required autre.so\n" and not (t / "temoins/empreinte-sudo").exists()
+    assert [f.name for f in t.glob("sudo.*")] == [], "fichier temporaire oublié"
+    assert lancer("autre") == 2 and lancer() == 2
 print("installation : installateur, menus, paquets et droits vérifiés")

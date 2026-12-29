@@ -238,6 +238,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.4",
  "serde",
+ "serde_repr",
  "tokio",
  "wayland-backend",
  "wayland-client",
@@ -2567,6 +2568,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "image-extras"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60d02eb2c9ccbbab470538fce34c7bc3be7b4e59268e65a3171367b296cdb842"
+dependencies = [
+ "image",
+]
+
+[[package]]
 name = "image-webp"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2961,12 +2971,14 @@ dependencies = [
  "cosmic-config 1.0.0 (git+https://github.com/pop-os/libcosmic?rev=ea55b4848667f4ade977f81b302cf72e6a99e9b4)",
  "cosmic-freedesktop-icons",
  "cosmic-launch",
+ "cosmic-settings-config",
  "cosmic-settings-daemon-zbus",
  "cosmic-theme",
  "css-color",
  "derive_setters",
  "enumflags2",
  "float-cmp 0.10.0",
+ "freedesktop-desktop-entry",
  "futures",
  "i18n-embed",
  "i18n-embed-fl",
@@ -2981,13 +2993,18 @@ dependencies = [
  "iced_widget",
  "iced_winit",
  "image",
+ "image-extras",
  "jiff 1.1.1",
+ "libc",
  "log",
+ "mime 0.3.18",
  "palette",
  "phf 0.14.0",
  "roxmltree 0.21.3",
  "rust-embed",
+ "rustix 1.1.7",
  "serde",
+ "shlex",
  "slotmap",
  "taffy",
  "thiserror 2.0.24",
@@ -4470,10 +4487,11 @@ dependencies = [
 
 [[package]]
 name = "seda"
-version = "0.4.0"
+version = "0.5.1"
 dependencies = [
  "cosmic-config 1.0.0 (git+https://github.com/pop-os/libcosmic?rev=ea55b4848667f4ade977f81b302cf72e6a99e9b4)",
  "cosmic-theme",
+ "seda-sentinelle",
  "seda-theme",
  "serde",
  "tempfile",
@@ -4481,16 +4499,30 @@ dependencies = [
 
 [[package]]
 name = "seda-apparence"
-version = "0.4.0"
+version = "0.5.1"
 dependencies = [
+ "futures",
  "libcosmic",
+ "rustix 1.1.7",
  "seda",
+ "seda-sentinelle",
  "tokio",
 ]
 
 [[package]]
+name = "seda-bulle"
+version = "0.5.1"
+dependencies = [
+ "rustix 1.1.7",
+ "serde_json",
+ "tempfile",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
 name = "seda-copies"
-version = "0.4.0"
+version = "0.5.1"
 dependencies = [
  "rustix 1.1.7",
  "tempfile",
@@ -4498,7 +4530,7 @@ dependencies = [
 
 [[package]]
 name = "seda-gestes"
-version = "0.4.0"
+version = "0.5.1"
 dependencies = [
  "input",
  "rustix 1.1.7",
@@ -4507,12 +4539,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "seda-sentinelle"
+version = "0.5.1"
+dependencies = [
+ "rustix 1.1.7",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "seda-theme"
-version = "0.4.0"
+version = "0.5.1"
 dependencies = [
  "cosmic-config 1.0.0 (git+https://github.com/pop-os/libcosmic?rev=ea55b4848667f4ade977f81b302cf72e6a99e9b4)",
  "cosmic-theme",
  "palette",
+]
+
+[[package]]
+name = "seda-volets"
+version = "0.5.1"
+dependencies = [
+ "cosmic-launch",
+ "futures",
+ "image",
+ "jiff 0.2.46",
+ "libcosmic",
+ "seda",
+ "seda-bulle",
+ "tokio",
+ "zbus 6.9.0",
 ]
 
 [[package]]

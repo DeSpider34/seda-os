@@ -1,6 +1,6 @@
 {
     /// Opens the application library
-    AppLibrary: "cosmic-app-library",
+    AppLibrary: "seda-volets lanceur",
     /// Opens the (alt+tab) window switcher for the focused application
     AppWindowSwitcher: "cosmic-launcher app-window-next",
     ///Opens the (alt+shift+tab) window switcher for the focused application
@@ -22,7 +22,7 @@
     /// Increases keyboard brightness
     // KeyboardBrightnessUp,
     /// Opens the launcher
-    Launcher: "cosmic-launcher",
+    Launcher: "seda-volets lanceur",
     /// Locks the screen
     LockScreen: "loginctl lock-session",
     /// Mutes the active output device

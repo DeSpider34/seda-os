@@ -61,6 +61,7 @@ fn lignes() -> Vec<(&'static str, String)> {
     ajouter("barre", e.disposition.map(|d| match d {
         crate::Disposition::Dock => "fine en haut, dock en bas".into(),
         crate::Disposition::Barre => "unique, en bas".into(),
+        crate::Disposition::Toile => "fondue en haut, applis sur l'Orbe".into(),
     }));
     l
 }

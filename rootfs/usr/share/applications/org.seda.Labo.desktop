@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Labo
+GenericName=Espace pentest
+Comment=Outils et cibles d'entraînement, dans un espace isolé
+Exec=seda-apparence labo
+Icon=org.seda.Labo
+Terminal=false
+Categories=COSMIC;System;Security;
+Keywords=pentest;kali;hacking;nmap;metasploit;sécurité;ctf;cible;Seda;
+StartupNotify=true

@@ -1,0 +1,6 @@
+# Terminal de la Bulle.
+PS1='\[\e[38;5;141m\]bulle\[\e[0m\] \w \[\e[38;5;141m\]❯\[\e[0m\] '
+alias ls='ls --color=auto' ll='ls -lh' la='ls -A'
+printf '\e[38;5;141mBulle\e[0m : tout disparaît à la fermeture.'
+[ -d /entree ] && printf ' Ton fichier est dans /entree, en lecture seule.'
+printf '\n\n'

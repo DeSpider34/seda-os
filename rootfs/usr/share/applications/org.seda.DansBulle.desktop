@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ouvert dans une bulle
+Comment=Fichier ou lien ouvert dans un espace jetable
+# Un programme Windows ne sert à rien ici, et vient souvent d'un piège.
+Exec=seda-bulle %f
+Icon=org.seda.Bulle
+NoDisplay=true
+Terminal=false
+MimeType=application/vnd.microsoft.portable-executable;application/x-msdownload;application/x-ms-dos-executable;application/x-msi;application/x-ms-shortcut;
+StartupNotify=false

@@ -4,7 +4,16 @@ Section: x11
 Priority: optional
 Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
 Homepage: https://github.com/DeSpider34/seda-os
-Depends: seda-theme, btrfs-progs, grub2-common, libinput10, libudev1, polkitd, pkexec, zsh
-Recommends: seda-cosmic
+Depends: seda-theme, btrfs-progs, grub2-common, libinput10, libudev1, polkitd, pkexec, zsh, ufw,
+ network-manager, flatpak, packagekit, fprintd, libpam-fprintd, wireplumber,
+ bubblewrap, nftables, passt, uidmap, util-linux (>= 2.41)
+Recommends: seda-cosmic, podman, distrobox,
+ iputils-ping, iputils-tracepath, traceroute, mtr-tiny, bind9-dnsutils, whois, wget, rsync,
+ openssh-client, netcat-openbsd, socat, tcpdump, nmap, iperf3, net-tools, ethtool, iw, htop,
+ btop, lsof, strace, psmisc, lshw, dmidecode, smartmontools, inxi, tree, ncdu, ripgrep, fd-find,
+ jq, xxd, bc, dos2unix, libimage-exiftool-perl, 7zip, unrar, xz-utils, bzip2, lz4, vim, tmux,
+ wl-clipboard, xdg-utils, libnotify-bin, manpages-fr, manpages-dev, build-essential, gdb,
+ python3-pip, python3-venv, pipx, ffmpeg, imagemagick, command-not-found, aardvark-dns
 Description: Réglages et outils de Seda OS
- Apparence, gestes, mises à jour, copies de sécurité et réglages de sécurité.
+ Lanceur, centre de contrôle, sécurité, apparence, gestes, mises à jour, copies, Bulle,
+ Sentinelle et Labo.

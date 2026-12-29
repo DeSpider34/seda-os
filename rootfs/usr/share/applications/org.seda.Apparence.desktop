@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Apparence
+Name=Apparence Seda
 GenericName=Réglages d'apparence
 Comment=Mode sombre ou clair, disposition de la barre et effets
 Exec=seda-apparence

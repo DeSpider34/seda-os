@@ -8,7 +8,8 @@ iso: rust            ## Construit l'ISO complète
 	sudo SEDA_MIRROR="$(SEDA_MIRROR)" ./build.sh
 
 rust:                ## Compile les programmes Seda
-	cargo build --release --locked -p seda -p seda-gestes -p seda-copies -p seda-apparence
+	cargo build --release --locked -p seda -p seda-gestes -p seda-copies -p seda-apparence -p seda-volets \
+		-p seda-bulle -p seda-sentinelle
 
 paquets: rust        ## Fabrique les paquets de mise à jour (après « make atelier »)
 	sudo SEDA_MIRROR="$(SEDA_MIRROR)" scripts/atelier.sh
@@ -34,12 +35,14 @@ test:                ## Vérifie le code
 	python3 tests/verifier_repli.py
 	python3 tests/verifier_installation.py
 	python3 tests/verifier_depot.py
+	python3 tests/verifier_docs.py
 	cargo test --locked
 	cargo clippy --locked --all-targets -- -D warnings
 
 theme:               ## Régénère le thème après un changement de couleurs
 	rm -rf rootfs/usr/local/share/cosmic/com.system76.CosmicTheme.Dark* \
-		rootfs/usr/local/share/cosmic/com.system76.CosmicTheme.Light*
+		rootfs/usr/local/share/cosmic/com.system76.CosmicTheme.Light* \
+		rootfs/usr/local/share/cosmic/com.system76.CosmicThemeBundle.seda-*
 	cargo run --locked -p seda-theme -- rootfs/usr/local/share
 
 atelier:             ## Compile seulement le bureau et l'explorateur modifiés

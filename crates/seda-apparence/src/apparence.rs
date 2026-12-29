@@ -1,4 +1,4 @@
-//! Fenêtre « Apparence » : couleurs, animations, fenêtres et disposition, avec aperçu.
+//! Fenêtre « Apparence Seda » : couleurs, animations, fenêtres et disposition, avec aperçu.
 //! Les réglages eux-mêmes sont dans la bibliothèque `seda`, testée à part.
 
 use cosmic::app::{Core, Settings, Task};
@@ -6,6 +6,7 @@ use cosmic::iced::{Alignment, Length, Limits, Size, Subscription};
 use cosmic::widget::{self, settings};
 use cosmic::{Application, Element, executor};
 
+use crate::toile::{self, Toile};
 use crate::vignettes;
 use seda::{Alternance, Couleur, Disposition, Effets, Erreur, Etat, Mode, ToucheSuper, Transition};
 use std::time::Duration;
@@ -51,12 +52,13 @@ struct Apparence {
     etat: Etat,
     erreur: Option<String>,
     vignettes: Vignettes,
+    toile: Toile,
 }
 
 /// Les aperçus ne sont redessinés que si un réglage change.
 struct Vignettes {
     modes: [widget::svg::Handle; 2],
-    dispositions: [widget::svg::Handle; 2],
+    dispositions: [widget::svg::Handle; 3],
     couleurs: Vec<(Couleur, widget::svg::Handle)>,
     transitions: Vec<(Transition, widget::svg::Handle)>,
     alternances: Vec<(Alternance, widget::svg::Handle)>,
@@ -72,7 +74,7 @@ impl Vignettes {
         let d = etat.disposition.unwrap_or(Disposition::Dock);
         Self {
             modes: [bureau(Mode::Sombre, d), bureau(Mode::Clair, d)],
-            dispositions: [bureau(etat.mode, Disposition::Dock), bureau(etat.mode, Disposition::Barre)],
+            dispositions: [bureau(etat.mode, Disposition::Dock), bureau(etat.mode, Disposition::Barre), bureau(etat.mode, Disposition::Toile)],
             couleurs: Couleur::toutes()
                 .map(|c| (c, svg(vignettes::pastille(c.palette(), sombre, etat.couleur == Some(c)))))
                 .collect(),
@@ -91,8 +93,10 @@ enum Message {
     Transition(Transition),
     Alternance(Alternance),
     Super(bool),
+    Retablir,
     /// Un réglage a pu changer ailleurs, par exemple avec la commande `seda`.
     Relire,
+    Toile(toile::Message),
 }
 
 impl Apparence {
@@ -147,10 +151,14 @@ impl Application for Apparence {
     }
 
     fn init(mut core: Core, (): ()) -> (Self, Task<Message>) {
-        core.window.header_title = String::from("Apparence");
+        core.window.header_title = String::from("Apparence Seda");
         let etat = seda::etat();
         let vignettes = Vignettes::nouvelles(&etat);
-        (Self { core, etat, erreur: None, vignettes }, Task::none())
+        let applis = cosmic::task::future(async {
+            let lues = tokio::task::spawn_blocking(toile::lire_applis).await.unwrap_or_default();
+            Message::Toile(toile::Message::Applis(lues))
+        });
+        (Self { core, etat, erreur: None, vignettes, toile: Toile::nouvelle() }, applis)
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -174,7 +182,16 @@ impl Application for Apparence {
             } else {
                 ToucheSuper::Recherche
             })),
-            Message::Relire => self.relire(),
+            Message::Retablir => self.appliquer(seda::retablir()),
+            Message::Relire => {
+                self.toile.relire();
+                self.relire();
+            }
+            Message::Toile(m) => {
+                if let Err(e) = self.toile.recevoir(m) {
+                    self.erreur = Some(e.to_string());
+                }
+            }
         }
         Task::none()
     }
@@ -199,20 +216,25 @@ impl Application for Apparence {
                 Message::Mode(Mode::Clair),
             ),
         );
-        let dispositions = rangee(
+        let dispositions = widget::row::with_capacity(3).spacing(12).push(
             Self::carte(
                 &v.dispositions[0],
                 "Barre et dock",
                 "Barre fine en haut, applis en bas",
                 e.disposition == Some(Disposition::Dock),
                 Message::Disposition(Disposition::Dock),
-            ),
-            Self::carte(
+            )).push(Self::carte(
                 &v.dispositions[1],
                 "Barre unique",
                 "Tout sur une longue barre en bas",
                 e.disposition == Some(Disposition::Barre),
                 Message::Disposition(Disposition::Barre),
+            )).push(Self::carte(
+                &v.dispositions[2],
+                "L'Orbe",
+                "Tes applis en cercle, sans souris",
+                e.disposition == Some(Disposition::Toile),
+                Message::Disposition(Disposition::Toile),
             ),
         );
         let effets = settings::section().add(
@@ -282,6 +304,14 @@ impl Application for Apparence {
             .push(touche)
             .push(widget::text::title4("Disposition"))
             .push(dispositions);
+        if e.disposition == Some(Disposition::Toile) {
+            page = page.push(self.toile.vue().map(Message::Toile));
+        }
+        page = page.push(settings::section().add(
+            settings::item::builder("Revenir à l'allure d'origine")
+                .description("Couleurs, fonds d'écran, icônes et polices de Seda")
+                .control(widget::button::standard("Rétablir Seda").on_press(Message::Retablir)),
+        ));
         widget::scrollable(
             widget::container(page).padding([8, 24, 24, 24]).center_x(Length::Fill),
         )

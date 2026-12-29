@@ -1,7 +1,10 @@
 //! Commande `seda` : informations et apparence, depuis le terminal.
 
 use seda::{Alternance, Couleur, Disposition, Effets, Erreur, Mode, ToucheSuper, Transition};
+use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
+use std::os::unix::process::CommandExt;
+use std::process::Command;
 use std::process::ExitCode;
 
 const AIDE: &str = "\
@@ -10,12 +13,17 @@ Usage : seda <commande>
   info                        résumé de la machine
   mode sombre|clair           couleurs du bureau
   couleur <nom>               violet, nuit, ciel, emeraude, ambre, rose, corail, graphite
-  disposition dock|barre      barre fine et dock, ou barre unique en bas
+  disposition dock|barre|orbe  barre et dock, barre unique, ou applis en cercle
   effets complets|legers      verre dépoli, ou fluidité maximale
   transition <nom>            entre deux bureaux : cube, vague, carrousel, glissement
   alt-tab <nom>               fenêtres : cartes, carrousel, grille, liste
   super fenetres|recherche    ce que fait la touche Super, seule
+  bulle <lien ou fichier>     ouvre dans un espace jetable (seda bulle --aide)
+  labo                        entre dans le Labo
+  reseau                      applis coupées d'Internet. Couper : seda reseau couper <appli>
   materiel                    vérifie son, micro, écrans, Wi-Fi et pilotes
+  retablir                    remet les couleurs, fonds, icônes et polices d'origine de Seda
+  reparer                     la même chose, seulement si un thème de COSMIC a pris la place
   etat                        réglages actuels
   version                     version de Seda
 ";
@@ -43,12 +51,16 @@ fn executer(args: &[&str]) -> Result<Resultat, Erreur> {
             Ok(Resultat::Texte(seda::infos::afficher(couleurs)))
         }
         ["mode", v] => regler(Mode::lire(v), seda::choisir_mode),
+        // Le nom affiché est « l'Orbe ». Les réglages, eux, gardent celui d'origine.
+        ["disposition", "orbe"] => seda::choisir_disposition(Disposition::Toile).map(|()| Resultat::Fait),
         ["disposition", v] => regler(Disposition::lire(v), seda::choisir_disposition),
         ["effets", v] => regler(Effets::lire(v), seda::choisir_effets),
         ["couleur", v] => regler(Couleur::lire(v), seda::choisir_couleur),
         ["transition", v] => regler(Transition::lire(v), seda::choisir_transition),
         ["alt-tab", v] => regler(Alternance::lire(v), seda::choisir_alternance),
         ["super", v] => regler(ToucheSuper::lire(v), seda::choisir_touche_super),
+        ["retablir"] => seda::retablir().map(|()| Resultat::Fait),
+        ["reparer"] => seda::reparer().map(|()| Resultat::Fait),
         ["materiel"] => Ok(Resultat::Texte(seda::materiel::rapport())),
         ["etat"] => {
             let e = seda::etat();
@@ -71,13 +83,66 @@ fn executer(args: &[&str]) -> Result<Resultat, Erreur> {
     }
 }
 
+/// Applis coupées d'Internet par Sentinelle.
+fn reseau(args: &[&str]) -> Option<io::Result<String>> {
+    let changer = |cle: &str, coupee| {
+        seda_sentinelle::changer(&seda_sentinelle::applis::cle(cle), coupee).map(|()| String::new())
+    };
+    match args {
+        [] => Some(seda_sentinelle::coupees().map(|v| match v.len() {
+            0 => "Aucune appli coupée\n".into(),
+            _ => v.iter().map(|c| format!("{c}\n")).collect(),
+        })),
+        ["couper", a] => Some(changer(a, true)),
+        ["rendre", a] => Some(changer(a, false)),
+        _ => None,
+    }
+}
+
+/// Laisse la place à un autre programme. Ne revient qu'en cas d'échec.
+fn ceder(mut c: Command) -> ExitCode {
+    let e = c.exec();
+    eprintln!("Erreur : {} : {e}", c.get_program().to_string_lossy());
+    ExitCode::FAILURE
+}
+
 fn main() -> ExitCode {
+    // Ces commandes prennent la main sur le terminal, ou gardent un nom de fichier exact.
+    let bruts: Vec<OsString> = std::env::args_os().skip(1).collect();
+    match bruts.first().and_then(|a| a.to_str()) {
+        Some("bulle") => {
+            let mut c = Command::new("/usr/local/bin/seda-bulle");
+            c.args(&bruts[1..]);
+            return ceder(c);
+        }
+        Some("labo") if bruts.len() == 1 => {
+            if !seda::commande::faire(seda::labo::PODMAN, &["start", seda::labo::CONTENEUR]) {
+                eprintln!("Le Labo n'est pas installé, ou ne démarre pas. Ouvre l'appli Labo.");
+                return ExitCode::FAILURE;
+            }
+            let mut c = Command::new(seda::labo::PODMAN);
+            c.args(seda::labo::entrer());
+            return ceder(c);
+        }
+        _ => {}
+    }
     // `args_os` : un argument qui n'est pas de l'UTF-8 ne fait pas planter.
-    let args: Vec<String> = std::env::args_os()
-        .skip(1)
-        .map(|a| a.to_string_lossy().into_owned())
-        .collect();
+    let args: Vec<String> = bruts.iter().map(|a| a.to_string_lossy().into_owned()).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    if let ["reseau", suite @ ..] = args.as_slice()
+        && let Some(r) = reseau(suite)
+    {
+        return match r {
+            Ok(t) => {
+                let _ = io::stdout().write_all(t.as_bytes());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Erreur : Sentinelle : {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     match executer(&args) {
         Ok(Resultat::Fait) => ExitCode::SUCCESS,
         // Une sortie fermée (`seda info | head -1`) n'est pas une erreur.

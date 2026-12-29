@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bureau et écran de connexion s'ouvrent même si nos versions plantent, manquent ou sont refusées."""
+"""Bureau, barre et écran de connexion s'ouvrent même si nos versions plantent, manquent ou sont refusées."""
 import os
 import subprocess
 import tempfile
@@ -9,7 +9,7 @@ R = Path(__file__).resolve().parent.parent / "rootfs/usr/local"
 SECOURS = (R / "libexec/seda-secours").read_text()
 SITUATIONS = 0
 
-for nom in ("cosmic-comp", "cosmic-greeter"):
+for nom in ("cosmic-comp", "cosmic-greeter", "cosmic-panel"):
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         (d / "seda").mkdir()

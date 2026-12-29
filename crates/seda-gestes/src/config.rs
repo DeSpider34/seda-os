@@ -43,9 +43,9 @@ impl Action {
             Self::Integree(i) => match i {
                 Integree::Rien => vec![],
                 Integree::Espaces => vec!["cosmic-workspaces"],
-                Integree::Recherche => vec!["cosmic-launcher"],
+                Integree::Recherche => vec!["seda-volets", "lanceur"],
                 Integree::Fenetres => vec!["cosmic-launcher", "alt-tab"],
-                Integree::Applications => vec!["cosmic-app-library"],
+                Integree::Applications => vec!["seda-volets", "lanceur"],
                 Integree::Terminal => vec!["cosmic-term"],
                 Integree::Fichiers => vec!["cosmic-files"],
                 Integree::Reglages => vec!["cosmic-settings"],

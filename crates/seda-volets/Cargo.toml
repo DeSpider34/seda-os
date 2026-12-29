@@ -1,0 +1,26 @@
+[package]
+name = "seda-volets"
+version = "0.5.1"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Lanceur, centre de contrôle et bureau « Toile » de Seda OS"
+publish = false
+
+[dependencies]
+cosmic-launch = { git = "https://github.com/pop-os/libcosmic", rev = "ea55b4848667f4ade977f81b302cf72e6a99e9b4" }
+futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+jiff = "0.2"
+seda = { path = "../seda" }
+seda-bulle = { path = "../seda-bulle" }
+tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }
+zbus = { version = "6", default-features = false, features = ["tokio"] }
+
+[dependencies.libcosmic]
+git = "https://github.com/pop-os/libcosmic"
+rev = "ea55b4848667f4ade977f81b302cf72e6a99e9b4"
+default-features = false
+features = ["winit", "tokio", "a11y", "dbus-config", "wayland", "multi-window", "desktop-systemd-scope"]
+
+[lints.rust]
+unsafe_code = "forbid"

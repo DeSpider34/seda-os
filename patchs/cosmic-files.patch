@@ -140,7 +140,7 @@ index 4b5e82e..220f543 100644
  name = "walkdir"
  version = "2.5.1"
 diff --git a/Cargo.toml b/Cargo.toml
-index 5e8f5c2..8dc4ecd 100644
+index 5e8f5c2..e88007c 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -7,6 +7,10 @@ license = "GPL-3.0-only"
@@ -154,11 +154,20 @@ index 5e8f5c2..8dc4ecd 100644
  anyhow = "1"
  jiff = "0.2"
  jiff-icu = "0.2"
+@@ -32,7 +36,7 @@ serde = { version = "1", features = ["serde_derive"] }
+ shlex = { version = "2.0" }
+ tempfile = "3"
+ tikv-jemallocator = { version = "0.7", optional = true }
+-tokio = { version = "1", features = ["process", "sync"] }
++tokio = { version = "1", features = ["process", "sync", "time"] }
+ url = "2.5"
+ walkdir = "2.5.0"
+ wayland-client = { version = "0.31.15", optional = true }
 diff --git a/i18n/en/cosmic_files.ftl b/i18n/en/cosmic_files.ftl
-index 4400c08..a3612e7 100644
+index 4400c08..f942484 100644
 --- a/i18n/en/cosmic_files.ftl
 +++ b/i18n/en/cosmic_files.ftl
-@@ -396,3 +396,20 @@ sort-newest-first = Newest first
+@@ -396,3 +396,27 @@ sort-newest-first = Newest first
  sort-oldest-first = Oldest first
  sort-smallest-to-largest = Smallest to largest
  sort-largest-to-smallest = Largest to smallest
@@ -179,11 +188,18 @@ index 4400c08..a3612e7 100644
 +seda-terminal-busy = A program is running in the terminal
 +seda-rail-reduce = Icons only
 +seda-rail-expand = Show names
++seda-folder = Folder
++seda-content =
++    { $items } { $items ->
++        [one] item
++       *[other] items
++    }
++seda-open-hint = Enter to open, Space to close
 diff --git a/i18n/fr/cosmic_files.ftl b/i18n/fr/cosmic_files.ftl
-index fe06d06..d6e77f0 100644
+index fe06d06..9174b8f 100644
 --- a/i18n/fr/cosmic_files.ftl
 +++ b/i18n/fr/cosmic_files.ftl
-@@ -452,3 +452,20 @@ checksum = Somme de contrôle { $kind }
+@@ -452,3 +452,27 @@ checksum = Somme de contrôle { $kind }
  sidebar-label = Libellé de la barre latérale
  search-application = Chercher par nom d'appli
  change-sidebar-label = Changer le libellé de la barre latérale
@@ -204,6 +220,13 @@ index fe06d06..d6e77f0 100644
 +seda-terminal-busy = Un programme tourne dans le terminal
 +seda-rail-reduce = Icônes seules
 +seda-rail-expand = Afficher les noms
++seda-folder = Dossier
++seda-content =
++    { $items } { $items ->
++        [one] élément
++       *[other] éléments
++    }
++seda-open-hint = Entrée pour ouvrir, Espace pour fermer
 diff --git a/res/seda/colonnes.svg b/res/seda/colonnes.svg
 new file mode 100644
 index 0000000..c95f9ed
@@ -789,6 +812,20 @@ index 0f6ecba..dd1be70 100644
          }
      }
  }
+diff --git a/src/item/mod.rs b/src/item/mod.rs
+index 285ea7f..f63e27c 100644
+--- a/src/item/mod.rs
++++ b/src/item/mod.rs
+@@ -537,7 +537,8 @@ impl Item {
+     }
+ 
+     pub fn can_gallery(&self) -> bool {
+-        self.mime.type_() == mime::IMAGE || self.mime.type_() == mime::TEXT
++        // Seda : l'aperçu rapide montre tous les fichiers.
++        true
+     }
+ 
+     pub fn file_metadata(&self) -> Option<Metadata> {
 diff --git a/src/key_bind.rs b/src/key_bind.rs
 index d3ddd59..43d6575 100644
 --- a/src/key_bind.rs
@@ -815,6 +852,255 @@ index 3de2f1f..10969d4 100644
  mod spawn_detached;
  pub mod tab;
  mod thumbnail_cacher;
+diff --git a/src/seda_apercu.rs b/src/seda_apercu.rs
+new file mode 100644
+index 0000000..0dff107
+--- /dev/null
++++ b/src/seda_apercu.rs
+@@ -0,0 +1,243 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// Ajout de Seda OS : aperçu rapide avec la barre d'espace.
++//
++// Images et textes viennent de COSMIC. Ici : les pages des PDF, une image des vidéos, et
++// une carte d'identité pour le reste. Les fichiers sont lus par des programmes enfermés
++// (bubblewrap) : sans réseau, et qui ne voient que ce fichier. Un PDF piégé n'atteint
++// donc rien.
++
++use super::*;
++use std::process::Stdio;
++
++/// Pages montrées, au plus.
++const PAGES: usize = 12;
++const LARGEUR: u32 = 1100;
++const DELAI: Duration = Duration::from_secs(20);
++/// Aucune page n'approche cette taille. Protège la mémoire.
++const TAILLE: u64 = 24 * 1024 * 1024;
++
++#[derive(Clone, Debug, Default)]
++pub enum Apercu {
++    #[default]
++    Aucun,
++    EnCours(PathBuf),
++    Pages(PathBuf, Vec<widget::image::Handle>),
++}
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++enum Genre {
++    Pdf,
++    Video,
++}
++
++fn genre(mime: &Mime) -> Option<Genre> {
++    if mime.type_() == mime::VIDEO {
++        Some(Genre::Video)
++    } else if mime.essence_str() == "application/pdf" {
++        Some(Genre::Pdf)
++    } else {
++        None
++    }
++}
++
++/// Commande enfermée. `entree` est vu comme /entree, et `sortie` est le seul dossier
++/// où elle peut écrire.
++fn commande(genre: Genre, entree: &Path, sortie: &Path) -> tokio::process::Command {
++    let mut c = tokio::process::Command::new("/usr/bin/bwrap");
++    c.args(["--unshare-all", "--die-with-parent", "--new-session", "--clearenv"])
++        .args(["--setenv", "PATH", "/usr/bin", "--setenv", "HOME", "/tmp"])
++        .args(["--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib"])
++        .args(["--symlink", "usr/lib64", "/lib64", "--symlink", "usr/bin", "/bin"])
++        .args(["--ro-bind-try", "/etc/fonts", "/etc/fonts"])
++        .args(["--ro-bind-try", "/etc/alternatives", "/etc/alternatives"])
++        .args(["--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache"])
++        .args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--ro-bind"])
++        .arg(entree)
++        .args(["/entree", "--bind"])
++        .arg(sortie)
++        .args(["/sortie", "--chdir", "/sortie", "--"]);
++    match genre {
++        Genre::Pdf => c
++            .args(["pdftoppm", "-jpeg", "-f", "1", "-l", &PAGES.to_string()])
++            .args(["-scale-to-x", &LARGEUR.to_string(), "-scale-to-y", "-1", "/entree", "page"]),
++        Genre::Video => c
++            .args(["ffmpegthumbnailer", "-i", "/entree", "-o", "page-1.jpg"])
++            .args(["-s", &LARGEUR.to_string(), "-t", "15%"]),
++    };
++    c.stdin(Stdio::null())
++        .stdout(Stdio::null())
++        .stderr(Stdio::null())
++        .kill_on_drop(true);
++    c
++}
++
++/// Fabrique les pages. Une liste vide veut dire « pas d'aperçu », jamais une erreur.
++async fn fabriquer(chemin: PathBuf, genre: Genre) -> Vec<widget::image::Handle> {
++    let Ok(dossier) = tempfile::Builder::new().prefix("seda-apercu-").tempdir() else {
++        return Vec::new();
++    };
++    let Ok(mut enfant) = commande(genre, &chemin, dossier.path()).spawn() else {
++        return Vec::new();
++    };
++    // Trop long : on garde les pages déjà prêtes.
++    if tokio::time::timeout(DELAI, enfant.wait()).await.is_err() {
++        let _ = enfant.kill().await;
++    }
++    let mut fichiers: Vec<PathBuf> = std::fs::read_dir(dossier.path())
++        .into_iter()
++        .flatten()
++        .flatten()
++        .filter(|e| {
++            e.file_type().is_ok_and(|t| t.is_file()) && e.metadata().is_ok_and(|m| m.len() <= TAILLE)
++        })
++        .map(|e| e.path())
++        .collect();
++    // pdftoppm met assez de zéros pour que l'ordre des noms soit celui des pages.
++    fichiers.sort();
++    fichiers
++        .iter()
++        .take(PAGES)
++        .filter_map(|f| std::fs::read(f).ok())
++        .map(widget::image::Handle::from_bytes)
++        .collect()
++}
++
++impl Tab {
++    /// Prépare l'aperçu du fichier choisi, s'il en faut un.
++    pub(super) fn preparer_apercu(&mut self) -> Option<Command> {
++        if !self.gallery {
++            self.apercu = Apercu::Aucun;
++            return None;
++        }
++        let item = self.items_opt.as_ref()?.get(self.select_focus?)?;
++        let (chemin, genre) = (item.path_opt()?.clone(), genre(&item.mime)?);
++        if matches!(&self.apercu, Apercu::EnCours(c) | Apercu::Pages(c, _) if *c == chemin) {
++            return None;
++        }
++        self.apercu = Apercu::EnCours(chemin.clone());
++        let pour = chemin.clone();
++        Some(Command::Iced(
++            cosmic::iced::Task::perform(fabriquer(chemin, genre), move |pages| {
++                Message::SedaApercu(pour.clone(), pages)
++            })
++            .into(),
++        ))
++    }
++
++    /// Range un aperçu fini, sauf si l'on regarde déjà un autre fichier.
++    pub(super) fn recevoir_apercu(&mut self, chemin: PathBuf, pages: Vec<widget::image::Handle>) {
++        if matches!(&self.apercu, Apercu::EnCours(c) if *c == chemin) {
++            self.apercu = Apercu::Pages(chemin, pages);
++        }
++    }
++
++    /// Aperçu des fichiers que COSMIC ne sait pas montrer en grand.
++    pub(super) fn vue_apercu<'a>(&'a self, item: &'a Item) -> Element<'a, Message> {
++        let chemin = item.path_opt();
++        match &self.apercu {
++            Apercu::EnCours(c) if Some(c) == chemin => {
++                return widget::container(widget::indeterminate_circular().size(44.0))
++                    .center(Length::Fill)
++                    .into();
++            }
++            Apercu::Pages(c, pages) if Some(c) == chemin && !pages.is_empty() => {
++                let mut colonne = widget::column::with_capacity(pages.len())
++                    .spacing(18)
++                    .align_x(Alignment::Center);
++                for p in pages {
++                    colonne = colonne.push(
++                        widget::image(p.clone())
++                            .content_fit(cosmic::iced::ContentFit::Contain)
++                            .border_radius([10.0; 4])
++                            .width(Length::Fill),
++                    );
++                }
++                // Une seule image, comme pour une vidéo, tient tout entière à l'écran.
++                if let [seule] = pages.as_slice() {
++                    return widget::container(
++                        widget::image(seule.clone())
++                            .content_fit(cosmic::iced::ContentFit::Contain)
++                            .border_radius([10.0; 4]),
++                    )
++                    .center(Length::Fill)
++                    .into();
++                }
++                return widget::container(
++                    widget::scrollable(
++                        widget::container(colonne.max_width(900.0))
++                            .padding([0, 24])
++                            .center_x(Length::Fill),
++                    )
++                    .height(Length::Fill),
++                )
++                .center_x(Length::Fill)
++                .into();
++            }
++            _ => {}
++        }
++        self.carte_identite(item)
++    }
++
++    fn carte_identite<'a>(&'a self, item: &'a Item) -> Element<'a, Message> {
++        let mut details: Vec<String> = Vec::with_capacity(3);
++        if item.metadata.is_dir() {
++            details.push(fl!("seda-folder"));
++            if let Some(n) = item.path_opt().and_then(|p| std::fs::read_dir(p).ok()).map(Iterator::count) {
++                details.push(fl!("seda-content", items = n));
++            }
++        } else {
++            details.push(item.mime.to_string());
++            if let Some(m) = item.file_metadata() {
++                details.push(crate::format_size(m.len()));
++            }
++        }
++        let mut colonne = widget::column::with_capacity(4)
++            .push(widget::icon::icon(item.icon_handle_grid.clone()).size(160))
++            .push(widget::text::title3(item.name.as_str()).align_x(Alignment::Center))
++            .push(widget::text::body(details.join("  ·  ")))
++            .push(widget::text::caption(fl!("seda-open-hint")))
++            .spacing(14)
++            .align_x(Alignment::Center)
++            .max_width(520.0);
++        colonne = colonne.width(Length::Shrink);
++        widget::container(colonne).center(Length::Fill).into()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn genres() {
++        let g = |t: &str| genre(&t.parse::<Mime>().unwrap());
++        assert_eq!(g("application/pdf"), Some(Genre::Pdf));
++        assert_eq!(g("video/mp4"), Some(Genre::Video));
++        assert_eq!(g("image/png"), None);
++        assert_eq!(g("application/zip"), None);
++    }
++
++    #[test]
++    fn le_programme_ne_voit_que_le_fichier() {
++        // Un nom piégé reste un seul argument, juste après --ro-bind.
++        let nom = Path::new("/home/a/--bind / x; rm -rf.pdf");
++        let c = commande(Genre::Pdf, nom, Path::new("/tmp/s"));
++        let a: Vec<_> = c.as_std().get_args().map(|a| a.to_string_lossy().into_owned()).collect();
++        let i = a.iter().position(|x| x == &nom.to_string_lossy()).unwrap();
++        assert_eq!((a[i - 1].as_str(), a[i + 1].as_str()), ("--ro-bind", "/entree"));
++        assert!(a.contains(&"--unshare-all".into()) && a.contains(&"--clearenv".into()));
++        // Un seul dossier en écriture.
++        assert_eq!(a.iter().filter(|x| *x == "--bind").count(), 1);
++        let suite = a.iter().position(|x| x == "--").unwrap();
++        assert!(a[suite..].iter().all(|x| !x.contains("home")));
++    }
++
++    #[tokio::test]
++    async fn un_faux_pdf_ne_donne_rien() {
++        let d = tempfile::tempdir().unwrap();
++        let f = d.path().join("faux.pdf");
++        std::fs::write(&f, "pas un pdf").unwrap();
++        assert!(fabriquer(f, Genre::Pdf).await.is_empty());
++        assert!(fabriquer("/n/existe/pas".into(), Genre::Video).await.is_empty());
++    }
++}
 diff --git a/src/seda_terminal.rs b/src/seda_terminal.rs
 new file mode 100644
 index 0000000..c861e6c
@@ -2627,13 +2913,15 @@ index 0000000..fa1c596
 +    }
 +}
 diff --git a/src/tab.rs b/src/tab.rs
-index b226b39..493c67f 100644
+index b226b39..8b62d3d 100644
 --- a/src/tab.rs
 +++ b/src/tab.rs
-@@ -62,6 +62,10 @@ use crate::scan::scan_search;
+@@ -62,6 +62,12 @@ use crate::scan::scan_search;
  use crate::trash::TrashItemSize;
  use crate::{FxOrderMap, fl, format_size, menu, mime_app, mouse_area};
  
++#[path = "seda_apercu.rs"]
++mod seda_apercu;
 +#[path = "seda_vues.rs"]
 +mod seda_vues;
 +pub use seda_vues::{Carte, Colonne, Vue, charger_cartes, charger_colonnes, est_un_chemin};
@@ -2641,7 +2929,24 @@ index b226b39..493c67f 100644
  pub const DOUBLE_CLICK_DURATION: Duration = Duration::from_millis(500);
  pub const HOVER_DURATION: Duration = Duration::from_millis(1600);
  pub const TYPE_SELECT_TIMEOUT: Duration = Duration::from_millis(1000);
-@@ -563,6 +567,10 @@ pub struct Tab {
+@@ -384,6 +390,7 @@ pub enum Message {
+     #[cfg(feature = "desktop")]
+     ExecEntryAction(Option<PathBuf>, usize),
+     Gallery(bool),
++    SedaApercu(PathBuf, Vec<widget::image::Handle>),
+     GalleryPrevious,
+     GalleryNext,
+     GalleryToggle,
+@@ -549,6 +556,8 @@ pub struct Tab {
+     pub sort_name: HeadingOptions,
+     pub sort_direction: bool,
+     pub gallery: bool,
++    /// Seda : pages du fichier regardé avec la barre d'espace.
++    apercu: seda_apercu::Apercu,
+     pub(crate) parent_item_opt: Option<Box<Item>>,
+     pub(crate) items_opt: Option<Vec<Item>>,
+     pub dnd_hovered: Option<(Location, Instant)>,
+@@ -563,6 +572,10 @@ pub struct Tab {
      time_formatter: DateTimeFormatter<fieldsets::T>,
      window_id: Option<window::Id>,
      large_image_manager: LargeImageManager,
@@ -2652,7 +2957,15 @@ index b226b39..493c67f 100644
  }
  
  async fn calculate_dir_size(path: &Path, controller: Controller) -> Result<u64, OperationError> {
-@@ -670,6 +678,11 @@ impl Tab {
+@@ -656,6 +669,7 @@ impl Tab {
+             sort_name,
+             sort_direction,
+             gallery: false,
++            apercu: seda_apercu::Apercu::default(),
+             parent_item_opt: None,
+             items_opt: None,
+             scrollable_id,
+@@ -670,6 +684,11 @@ impl Tab {
              time_formatter: time_formatter(config.military_time),
              window_id,
              large_image_manager: LargeImageManager::new(),
@@ -2664,7 +2977,7 @@ index b226b39..493c67f 100644
          }
      }
  
-@@ -1184,6 +1197,8 @@ impl Tab {
+@@ -1184,6 +1203,8 @@ impl Tab {
          self.location = location.normalize();
          self.location_ancestors = self.location.ancestors();
          self.location_title = self.location.title();
@@ -2673,7 +2986,7 @@ index b226b39..493c67f 100644
          self.edit_location = None;
          self.items_opt = None;
          //TODO: remember scroll by location?
-@@ -1228,6 +1243,13 @@ impl Tab {
+@@ -1228,6 +1249,13 @@ impl Tab {
          let mut history_i_opt = None;
          let mod_ctrl = modifiers.contains(Modifiers::CTRL) && self.mode.multiple();
          let mod_shift = modifiers.contains(Modifiers::SHIFT) && self.mode.multiple();
@@ -2687,7 +3000,7 @@ index b226b39..493c67f 100644
          match message {
              Message::AddNetworkDrive => {
                  commands.push(Command::AddNetworkDrive);
-@@ -1236,6 +1258,9 @@ impl Tab {
+@@ -1236,6 +1264,9 @@ impl Tab {
                  commands.push(Command::AutoScroll(auto_scroll));
              }
              Message::ClickRelease(click_i_opt) => {
@@ -2697,7 +3010,33 @@ index b226b39..493c67f 100644
                  // Single click to open.
                  if !mod_ctrl && self.config.single_click {
                      let mut paths_to_open = Vec::new();
-@@ -1847,6 +1872,8 @@ impl Tab {
+@@ -1637,7 +1668,9 @@ impl Tab {
+                 if gallery {
+                     commands.extend(self.trigger_async_decode());
+                 }
++                commands.extend(self.preparer_apercu());
+             }
++            Message::SedaApercu(chemin, pages) => self.recevoir_apercu(chemin, pages),
+             Message::GalleryPrevious | Message::GalleryNext => {
+                 let mut pos_opt = None;
+                 if let Some(mut indices) = self.column_sort() {
+@@ -1666,6 +1699,7 @@ impl Tab {
+                     self.select_position(row, col, mod_shift);
+ 
+                     commands.extend(self.trigger_async_decode());
++                    commands.extend(self.preparer_apercu());
+                 }
+                 if let Some(offset) = self.select_focus_scroll() {
+                     commands.push(Command::Iced(
+@@ -1692,6 +1726,7 @@ impl Tab {
+                             if self.gallery {
+                                 commands.extend(self.trigger_async_decode());
+                             }
++                            commands.extend(self.preparer_apercu());
+                             break;
+                         }
+                     }
+@@ -1847,6 +1882,8 @@ impl Tab {
                  self.dehighlight_all();
                  if self.gallery {
                      commands.append(&mut self.update(Message::GalleryPrevious, modifiers));
@@ -2706,7 +3045,7 @@ index b226b39..493c67f 100644
                  } else {
                      if let Some((row, col)) =
                          self.select_focus_pos_opt().or(self.select_first_pos_opt())
-@@ -1906,6 +1933,10 @@ impl Tab {
+@@ -1906,6 +1943,10 @@ impl Tab {
                  self.dehighlight_all();
                  if self.gallery {
                      commands.append(&mut self.update(Message::GalleryNext, modifiers));
@@ -2717,7 +3056,34 @@ index b226b39..493c67f 100644
                  } else {
                      if let Some((row, col)) =
                          self.select_focus_pos_opt().or(self.select_last_pos_opt())
-@@ -3451,7 +3482,10 @@ impl Tab {
+@@ -2828,11 +2869,17 @@ impl Tab {
+             && let Some(item) = items.get(index)
+         {
+             name_opt = Some(widget::text::heading(&item.display_name));
++            // Seda : tout ce que COSMIC ne montre pas en grand passe par l'aperçu rapide.
++            let connu = item.mime.type_() == mime::IMAGE || item.mime.type_() == mime::TEXT;
++            if !connu || matches!(item.thumbnail_opt, None | Some(ItemThumbnail::NotImage)) {
++                element_opt = Some(self.vue_apercu(item));
++            }
+             match item
+                 .thumbnail_opt
+                 .as_ref()
+                 .unwrap_or(&ItemThumbnail::NotImage)
+             {
++                _ if element_opt.is_some() => {}
+                 ItemThumbnail::NotImage => {}
+                 ItemThumbnail::Image(handle, original_dims) => {
+                     // Determine which image to show based on async decode state
+@@ -2971,7 +3018,7 @@ impl Tab {
+             .style(|theme| {
+                 let cosmic = theme.cosmic();
+                 let mut bg = cosmic.bg_color();
+-                bg.alpha = 0.75;
++                bg.alpha = 0.94;
+                 widget::container::Style {
+                     background: Some(Color::from(bg).into()),
+                     ..Default::default()
+@@ -3451,7 +3498,10 @@ impl Tab {
          let mut drag_e_i = 0;
          let mut drag_s_i = 0;
  
@@ -2729,7 +3095,7 @@ index b226b39..493c67f 100644
          if let Some(items) = self.column_sort() {
              let mut count = 0;
              let mut col = 0;
-@@ -3470,7 +3504,8 @@ impl Tab {
+@@ -3470,7 +3520,8 @@ impl Tab {
                  let item_rect = Rectangle::new(
                      Point::new(
                          (col * (item_width + column_spacing as usize) + space_xxs as usize) as f32,
@@ -2739,7 +3105,7 @@ index b226b39..493c67f 100644
                      ),
                      Size::new(item_width as f32, item_height as f32),
                  );
-@@ -3597,6 +3632,9 @@ impl Tab {
+@@ -3597,6 +3648,9 @@ impl Tab {
                  return (None, self.empty_view(hidden > 0), false);
              }
  
@@ -2749,7 +3115,7 @@ index b226b39..493c67f 100644
              column = column.push(grid);
  
              //TODO: HACK If we don't reach the bottom of the view, go ahead and add a spacer to do that
-@@ -4133,6 +4171,8 @@ impl Tab {
+@@ -4133,6 +4187,8 @@ impl Tab {
              Some(self.location_view())
          };
          let (drag_list, mut item_view, can_scroll) = match self.config.view {

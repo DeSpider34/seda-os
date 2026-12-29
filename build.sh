@@ -12,7 +12,7 @@ IMG="$SEDA_WORK/iso"
 CLES="$SEDA_WORK/keys"
 CACHE="$SEDA_WORK/cache"   # paquets déjà téléchargés, réutilisés d'une fois sur l'autre
 # Programmes Seda, compilés par « make rust ».
-PROGRAMMES=(seda seda-gestes seda-copies seda-apparence)
+PROGRAMMES=(seda seda-gestes seda-copies seda-apparence seda-volets seda-bulle seda-sentinelle)
 CLE_DEPOT=config/depot/seda-depot.gpg
 ISO="$SEDA_OUT/seda-os-$SEDA_VERSION-amd64.iso"
 

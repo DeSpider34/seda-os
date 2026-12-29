@@ -1,0 +1,72 @@
+# Outils de tous les jours en ligne de commande : ce que l'on s'attend à trouver déjà là.
+# Les PC déjà installés les reçoivent aussi : garder la même liste dans
+# paquets/seda-bureau.control (vérifié par « make test »).
+# Réseau : le chemin est-il ouvert, et où ça coince ?
+iputils-ping
+iputils-tracepath
+traceroute
+mtr-tiny
+bind9-dnsutils
+whois
+wget
+rsync
+openssh-client
+netcat-openbsd
+socat
+tcpdump
+nmap
+iperf3
+net-tools
+ethtool
+iw
+# Que fait cet ordinateur ?
+htop
+btop
+lsof
+strace
+psmisc
+lshw
+dmidecode
+smartmontools
+inxi
+# Fichiers et recherche
+tree
+ncdu
+ripgrep
+fd-find
+jq
+xxd
+bc
+dos2unix
+libimage-exiftool-perl
+# Archives : tous les formats courants
+7zip
+unrar
+xz-utils
+bzip2
+lz4
+# Éditeurs et confort
+vim
+tmux
+wl-clipboard
+xdg-utils
+libnotify-bin
+manpages-fr
+manpages-dev
+# Programmer
+build-essential
+gdb
+python3-pip
+python3-venv
+pipx
+# Son, image et vidéo
+ffmpeg
+imagemagick
+# « Commande introuvable » : dit quel paquet installer
+command-not-found
+# Réseau des conteneurs (Labo, Distrobox) et de la Bulle : sans lui, ils n'ont pas Internet
+passt
+aardvark-dns
+uidmap
+# Coupure du réseau d'une appli, par Sentinelle
+nftables

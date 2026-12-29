@@ -30,7 +30,8 @@ trap demonter EXIT
 empreinte() { { echo "$1 $2 $SEDA_SUITE $PAQUETS"; cat "patchs/$1.patch"; } | sha256sum | cut -d' ' -f1; }
 a_jour() { [ -x "$PRODUITS/$1" ] && [ "$(cat "$PRODUITS/$1.empreinte" 2>/dev/null)" = "$(empreinte "$1" "$2")" ]; }
 
-PROGRAMMES=("cosmic-comp $SEDA_COMP_COMMIT" "cosmic-files $SEDA_FILES_COMMIT" "cosmic-greeter $SEDA_GREETER_COMMIT")
+PROGRAMMES=("cosmic-comp $SEDA_COMP_COMMIT" "cosmic-files $SEDA_FILES_COMMIT" "cosmic-greeter $SEDA_GREETER_COMMIT"
+    "cosmic-panel $SEDA_PANEL_COMMIT")
 tout_pret=oui
 for p in "${PROGRAMMES[@]}"; do
     # shellcheck disable=SC2086

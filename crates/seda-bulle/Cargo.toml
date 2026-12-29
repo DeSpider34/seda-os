@@ -1,0 +1,17 @@
+[package]
+name = "seda-bulle"
+version = "0.5.1"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Bulle : ouvre un fichier ou un lien douteux dans un espace jetable"
+publish = false
+
+[dependencies]
+rustix = { version = "1", features = ["fs", "pipe", "process"] }
+serde_json = "1"
+tempfile = "3"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+
+[lints.rust]
+unsafe_code = "forbid"

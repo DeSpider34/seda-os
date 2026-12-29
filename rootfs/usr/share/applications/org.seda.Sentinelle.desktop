@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sentinelle
+GenericName=Surveillance du réseau
+Comment=Quelle appli parle à quel serveur, et la couper
+Exec=seda-apparence sentinelle
+Icon=org.seda.Sentinelle
+Terminal=false
+Categories=COSMIC;System;Security;
+Keywords=réseau;internet;connexion;couper;pare-feu;firewall;pistage;serveur;Seda;
+StartupNotify=true

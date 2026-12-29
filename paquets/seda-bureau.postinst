@@ -6,6 +6,16 @@ set -e
 if [ -e /usr/lib/os-release.ubuntu ]; then
     cp /usr/share/seda/os-release /usr/lib/os-release.seda
     mv -f /usr/lib/os-release.seda /usr/lib/os-release
+    # Accueil des consoles et version annoncée aux applis : suivent aussi.
+    # shellcheck source=/dev/null
+    version="$(. /usr/lib/os-release && echo "$VERSION_ID")"
+    if grep -q '^Seda OS' /etc/issue 2>/dev/null; then
+        printf 'Seda OS %s \\n \\l\n\n' "$version" > /etc/issue
+        printf 'Seda OS %s\n' "$version" > /etc/issue.net
+    fi
+    if grep -q '^DISTRIB_ID=Seda' /etc/lsb-release 2>/dev/null; then
+        sed -i "s/^DISTRIB_RELEASE=.*/DISTRIB_RELEASE=$version/; s/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION=\"Seda OS $version\"/" /etc/lsb-release
+    fi
 fi
 
 # Menu de démarrage : GRUB ne sait pas lire un disque chiffré, le thème va dans /boot.
@@ -13,7 +23,11 @@ mkdir -p /boot/grub/themes/seda
 cp -f /usr/share/seda/grub/* /boot/grub/themes/seda/
 if [ -s /boot/grub/grub.cfg ]; then update-grub || true; fi
 
-systemctl enable seda-retour.service >/dev/null 2>&1 || true
-systemctl --global enable seda-gestes.service seda-accueil.service >/dev/null 2>&1 || true
-if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+systemctl enable seda-retour.service seda-sentinelle.service >/dev/null 2>&1 || true
+systemctl --global enable seda-gestes.service seda-accueil.service seda-volets.service \
+    seda-flathub.service seda-flatpak-maj.timer >/dev/null 2>&1 || true
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    systemctl restart seda-sentinelle.service || true
+fi
 if command -v update-desktop-database >/dev/null; then update-desktop-database -q || true; fi

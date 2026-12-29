@@ -68,7 +68,7 @@ fn reglages_livres_reconnus() {
 fn toutes_les_combinaisons() {
     let b = Bureau::neuf();
     for mode in ["clair", "sombre"] {
-        for disposition in ["barre", "dock"] {
+        for disposition in ["barre", "toile", "dock"] {
             for effets in ["legers", "complets"] {
                 b.ok(&["mode", mode]);
                 b.ok(&["disposition", disposition]);
@@ -301,4 +301,95 @@ fn couleur_garde_les_choix_personnels() {
 fn materiel_sans_plantage() {
     let s = Bureau::neuf().seda(&["materiel"]);
     assert!(s.status.success() && !s.stdout.is_empty());
+}
+
+#[test]
+fn toile_puis_retour() {
+    let b = Bureau::neuf();
+    b.ok(&["disposition", "orbe"]);
+    assert_eq!(b.lire("CosmicComp", "seda_toile"), "true");
+    assert_eq!(b.lire("CosmicPanel.Panel", "opacity"), "0.0");
+    assert!(!b.lire("CosmicPanel", "entries").contains("Dock"));
+    b.ok(&["disposition", "dock"]);
+    assert_eq!(b.lire("CosmicComp", "seda_toile"), "false");
+    assert_eq!(b.lire("CosmicPanel.Panel", "opacity"), "0.6");
+    // Un fond réglé par la personne est gardé.
+    fs::write(b.cle("CosmicPanel.Panel", "opacity"), "0.85").unwrap();
+    b.ok(&["disposition", "barre"]);
+    assert_eq!(b.lire("CosmicPanel.Panel", "opacity"), "0.85");
+}
+
+/// « Rétablir par défaut » dans les Réglages de COSMIC, puis notre réparation.
+#[test]
+fn retablir_revient_a_seda() {
+    let b = Bureau::neuf();
+    b.ok(&["mode", "clair"]);
+    b.ok(&["disposition", "barre"]);
+    b.ok(&["couleur", "corail"]);
+    let theme = |id: &str, cle: &str| b.0.path().join(format!("config/cosmic/com.system76.CosmicTheme.{id}/v2/{cle}"));
+    assert_eq!(fs::read_to_string(theme("Dark", "name")).unwrap(), "\"Soie noire · Corail\"");
+    // Ce que COSMIC laisse derrière lui : plus de couleur, sa police, son fond.
+    for (cle, valeur) in [("accent", "None"), ("bg_color", "None"), ("icon_theme", "\"Cosmic\""), ("cursor_theme", "Some(\"Autre\")")] {
+        fs::write(theme("Dark.Builder", cle), valeur).unwrap();
+    }
+    fs::write(b.cle("CosmicBackground.Dark", "all"), "(fond de COSMIC)").unwrap();
+    b.ok(&["retablir"]);
+    let livre = racine().join("rootfs/usr/local/share/cosmic");
+    for id in ["CosmicTheme.Dark/v2", "CosmicTheme.Dark.Builder/v2", "CosmicTheme.Light/v2", "CosmicTheme.Light.Builder/v2",
+        "CosmicBackground/v1", "CosmicBackground.Dark/v1", "CosmicBackground.Light/v1", "CosmicTk/v1"] {
+        let lire = |d: PathBuf| {
+            let mut v: Vec<_> = fs::read_dir(d).unwrap().flatten()
+                .map(|f| (f.file_name(), fs::read_to_string(f.path()).unwrap())).collect();
+            v.sort();
+            v
+        };
+        let id = format!("com.system76.{id}");
+        assert_eq!(lire(b.0.path().join("config/cosmic").join(&id)), lire(livre.join(&id)), "{id}");
+    }
+    let etat = b.etat();
+    assert!(etat.contains("mode clair") && etat.contains("disposition barre") && etat.contains("couleur violet"), "{etat}");
+}
+
+#[test]
+fn retablir_sans_reglages_livres_ne_casse_rien() {
+    let b = Bureau::neuf();
+    b.ok(&["couleur", "rose"]);
+    let s = b.commande().env("XDG_DATA_DIRS", "/nulle-part").args(["retablir"]).output().unwrap();
+    assert!(!s.status.success());
+    assert!(b.etat().contains("couleur rose"), "rien n'a bougé");
+}
+
+/// Le bouton de COSMIC écrit exactement ceci. On répare sans perdre la couleur choisie.
+#[test]
+fn reparer_seulement_quand_il_faut() {
+    use cosmic_config::{Config, CosmicConfigEntry};
+    use cosmic_theme::{DARK_THEME_BUILDER_ID, ThemeBuilder};
+    let b = Bureau::neuf();
+    let config = || {
+        Config::with_custom_path(DARK_THEME_BUILDER_ID, ThemeBuilder::VERSION, b.0.path().join("config")).unwrap()
+    };
+    let police = |b: &Bureau| fs::read_to_string(b.0.path().join("config/cosmic/com.system76.CosmicTheme.Dark.Builder/v2/font")).unwrap();
+    b.ok(&["couleur", "corail"]);
+
+    // Retouché à la main : on n'y touche pas.
+    let mut perso = ThemeBuilder::get_entry(&config()).unwrap();
+    perso.corner_radii = ThemeBuilder::dark().corner_radii;
+    perso.write_entry(&config()).unwrap();
+    b.ok(&["reparer"]);
+    assert!(ThemeBuilder::get_entry(&config()).unwrap().corner_radii == perso.corner_radii);
+
+    // Remis à zéro par COSMIC.
+    ThemeBuilder::dark().write_entry(&config()).unwrap();
+    assert!(!police(&b).contains("Figtree"));
+    b.ok(&["reparer"]);
+    assert!(police(&b).contains("Figtree"));
+    assert!(b.etat().contains("couleur violet"));
+
+    // Remis à zéro, puis recoloré par Seda : la police et les arrondis étaient restés.
+    ThemeBuilder::dark().write_entry(&config()).unwrap();
+    b.ok(&["couleur", "corail"]);
+    assert!(!police(&b).contains("Figtree"));
+    b.ok(&["reparer"]);
+    assert!(police(&b).contains("Figtree"));
+    assert!(b.etat().contains("couleur corail"));
 }

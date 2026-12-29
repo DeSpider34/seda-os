@@ -1,8 +1,8 @@
 diff --git a/cosmic-comp-config/src/lib.rs b/cosmic-comp-config/src/lib.rs
-index e020edc..f6c6fc9 100644
+index e020edc..495341f 100644
 --- a/cosmic-comp-config/src/lib.rs
 +++ b/cosmic-comp-config/src/lib.rs
-@@ -115,6 +115,12 @@ pub struct CosmicCompConfig {
+@@ -115,6 +115,14 @@ pub struct CosmicCompConfig {
      pub cursor_size: Option<u32>,
      pub activation_policy: ActivationPolicy,
      pub decoration_preference: DecorationPreference,
@@ -12,16 +12,19 @@ index e020edc..f6c6fc9 100644
 +    pub seda_alternance: workspace::AlternanceFenetres,
 +    /// Seda OS : action de la touche Super, seule
 +    pub seda_super: workspace::ActionSuper,
++    /// Seda OS : bureau « Toile », avec la roue sur Super maintenue
++    pub seda_toile: bool,
  }
  
  impl Default for CosmicCompConfig {
-@@ -156,6 +162,9 @@ impl Default for CosmicCompConfig {
+@@ -156,6 +164,10 @@ impl Default for CosmicCompConfig {
              cursor_size: None,
              activation_policy: ActivationPolicy::default(),
              decoration_preference: DecorationPreference::default(),
 +            seda_transition: Default::default(),
 +            seda_alternance: Default::default(),
 +            seda_super: Default::default(),
++            seda_toile: false,
          }
      }
  }
@@ -1209,7 +1212,7 @@ index 006f1d3..b156777 100644
          shortcuts::action::ResizeDirection,
          shortcuts::action::ResizeEdge,
 diff --git a/src/config/mod.rs b/src/config/mod.rs
-index 4d47576..2cf9fae 100644
+index 4d47576..efa28a4 100644
 --- a/src/config/mod.rs
 +++ b/src/config/mod.rs
 @@ -55,7 +55,7 @@ use cosmic_comp_config::{
@@ -1230,7 +1233,7 @@ index 4d47576..2cf9fae 100644
          // Listen for updates to the toolkit config
          if let Ok(tk_config) = cosmic_config::Config::new("com.system76.CosmicTk", 1) {
              fn handle_new_toolkit_config(config: CosmicTk, state: &mut State) {
-@@ -938,6 +940,19 @@ fn config_changed(config: cosmic_config::Config, keys: Vec<String>, state: &mut
+@@ -938,6 +940,22 @@ fn config_changed(config: cosmic_config::Config, keys: Vec<String>, state: &mut
                      state.common.update_config();
                  }
              }
@@ -1242,6 +1245,9 @@ index 4d47576..2cf9fae 100644
 +            "seda_alternance" => {
 +                state.common.config.cosmic_conf.seda_alternance =
 +                    get_config::<AlternanceFenetres>(&config, "seda_alternance");
++            }
++            "seda_toile" => {
++                state.common.config.cosmic_conf.seda_toile = get_config::<bool>(&config, "seda_toile");
 +            }
 +            "seda_super" => {
 +                state.common.config.cosmic_conf.seda_super =
@@ -1311,7 +1317,7 @@ index 6015ff8..41b2bb7 100644
                      self.spawn_command(command.clone());
                  }
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index 496fa07..689d381 100644
+index 496fa07..a3eb140 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
 @@ -17,6 +17,7 @@ use crate::{
@@ -1322,7 +1328,23 @@ index 496fa07..689d381 100644
          ModalBehavior, SeatExt, Trigger,
          focus::{
              Stage, render_input_order,
-@@ -1512,6 +1513,21 @@ impl State {
+@@ -95,6 +96,7 @@ use std::{
+ 
+ pub mod actions;
+ pub mod gestures;
++pub mod seda_toile;
+ pub mod tablet_emu;
+ 
+ /// Identifies the input backend instance an event came from, used to disambiguate device ids
+@@ -846,6 +848,7 @@ impl State {
+             InputEvent::PointerButton { event, .. } => {
+                 use smithay::backend::input::{ButtonState, PointerButtonEvent as _};
+ 
++                self.common.seda_roue.desarmer();
+                 let Some(seat) = self
+                     .common
+                     .shell
+@@ -1512,6 +1515,21 @@ impl State {
                              transform_output_mapped_position(&output, &event, shell.zoom_state());
                          (output, position)
                      };
@@ -1344,7 +1366,15 @@ index 496fa07..689d381 100644
                      let under = State::surface_under(position, &output, &shell)
                          .map(|(target, pos)| (target, pos.as_logical()));
                      let focus_target = State::element_under(position, &output, &shell, &seat);
-@@ -2396,6 +2412,30 @@ impl State {
+@@ -2381,6 +2399,7 @@ impl State {
+         let is_grabbed = keyboard_grabbed || pointer_grabbed;
+ 
+         let current_focus = keyboard.current_focus();
++        let current_focus_vide = current_focus.is_none();
+         //this should fall back to active output since there may not be a focused output
+         let focused_output = seat.focused_or_active_output();
+ 
+@@ -2396,6 +2415,30 @@ impl State {
              a11y_keyboard_monitor.key_event(modifiers, &handle, key_state);
          }
  
@@ -1375,6 +1405,328 @@ index 496fa07..689d381 100644
          // Leave move overview mode, if any modifier was released
          if let Some(Trigger::KeyboardMove(action_modifiers)) =
              shell.overview_mode().0.active_trigger()
+@@ -2534,6 +2577,11 @@ impl State {
+             }
+         }
+ 
++        let roue_possible = self.common.config.cosmic_conf.seda_toile
++            && !shortcuts_inhibited
++            && shell.session_lock.is_none()
++            && shell.vue.is_none();
++        let bureau_vide = current_focus_vide && !is_grabbed;
+         std::mem::drop(shell);
+ 
+         // cancel grabs
+@@ -2642,6 +2690,43 @@ impl State {
+             return FilterResult::Intercept(None);
+         }
+ 
++        // Seda OS : bureau « Toile ».
++        if roue_possible {
++            use seda_toile::Geste;
++            let geste = self.common.seda_roue.touche(
++                keycode,
++                handle.modified_sym(),
++                key_state,
++                modifiers,
++                bureau_vide,
++            );
++            match geste {
++                Geste::Rien => {}
++                Geste::Attendre(n) => self.roue_attendre(n, backend_id, seat),
++                Geste::Laisser => {
++                    seat.modifiers_shortcut_queue().clear(backend_id);
++                    return FilterResult::Forward;
++                }
++                Geste::Fil(_) | Geste::Chercher(_) | Geste::Ouvrir => {
++                    if let Some(commande) = seda_toile::commande(geste) {
++                        seat.modifiers_shortcut_queue().clear(backend_id);
++                        seat.supressed_keys().add(backend_id, &handle, None);
++                        return FilterResult::Intercept(Some((
++                            Action::Shortcut(shortcuts::Action::Spawn(commande)),
++                            shortcuts::Binding {
++                                modifiers: cosmic_modifiers_from_smithay(*modifiers),
++                                keycode: None,
++                                key: Some(handle.modified_sym()),
++                                description: None,
++                            },
++                        )));
++                    }
++                }
++            }
++        } else {
++            self.common.seda_roue.desarmer();
++        }
++
+         // handle the rest of the global shortcuts
+         let mut clear_queue = true;
+         if !shortcuts_inhibited {
+diff --git a/src/input/seda_toile.rs b/src/input/seda_toile.rs
+new file mode 100644
+index 0000000..4e597f1
+--- /dev/null
++++ b/src/input/seda_toile.rs
+@@ -0,0 +1,260 @@
++//! Seda OS : bureau « Toile ». Super maintenue ouvre la roue, et Super avec l'une des huit
++//! touches autour du S ouvre l'appli posée sur ce fil.
++//!
++//! Le compositeur ne fait que reconnaître le geste : la roue est dessinée par
++//! `seda-volets`, un programme ordinaire. S'il manque, rien d'autre ne change.
++
++use crate::state::State;
++use calloop::timer::{TimeoutAction, Timer};
++use smithay::{
++    backend::input::KeyState,
++    input::{
++        Seat,
++        keyboard::{Keycode, Keysym, ModifiersState},
++    },
++};
++use std::time::Duration;
++
++use super::InputBackendId;
++use crate::shell::SeatExt;
++
++/// En dessous, c'est un appui bref : il garde son action habituelle.
++const MAINTIEN: Duration = Duration::from_millis(200);
++
++/// Suivi de la touche Super.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum Etat {
++    #[default]
++    Repos,
++    /// Super vient d'être pressée, seule. Le numéro distingue deux appuis successifs.
++    Armee(u32),
++    /// La roue est demandée, Super toujours tenue : les touches sont pour elle.
++    Ouverte,
++}
++
++#[derive(Debug, Default)]
++pub struct Roue {
++    pub etat: Etat,
++    numero: u32,
++}
++
++/// Ce qu'il faut faire d'une touche.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Geste {
++    /// Rien de spécial, la suite décide.
++    Rien,
++    /// Lancer le compte à rebours, puis continuer normalement.
++    Attendre(u32),
++    /// La touche va à la roue, sans passer par les raccourcis.
++    Laisser,
++    /// Ouvrir l'appli de ce fil, de 0 (en haut) à 7, dans le sens des aiguilles.
++    Fil(u8),
++    /// Taper sur le bureau vide lance la recherche.
++    Chercher(char),
++    /// Une flèche sur le bureau vide ouvre la roue.
++    Ouvrir,
++}
++
++/// Fil visé par une touche. C'est sa place sur le clavier qui compte, pas la lettre
++/// imprimée : Z E D C X W Q A en français, W E D C X Z A Q en anglais.
++fn fil(touche: Keycode) -> Option<u8> {
++    // Codes du noyau, décalés de 8 par XKB.
++    [17, 18, 32, 46, 45, 44, 30, 16]
++        .iter()
++        .position(|c| c + 8 == touche.raw())
++        .and_then(|i| u8::try_from(i).ok())
++}
++
++impl Roue {
++    pub fn touche(
++        &mut self,
++        touche: Keycode,
++        sym: Keysym,
++        etat: KeyState,
++        m: &ModifiersState,
++        bureau_vide: bool,
++    ) -> Geste {
++        let est_super = matches!(sym, Keysym::Super_L | Keysym::Super_R);
++        let presse = etat == KeyState::Pressed;
++        let super_seule = m.logo && !m.ctrl && !m.alt && !m.shift;
++        if self.etat == Etat::Ouverte {
++            // Relâcher Super valide : la roue le voit elle-même.
++            if (est_super && !presse) || !m.logo {
++                self.etat = Etat::Repos;
++            }
++            return Geste::Laisser;
++        }
++        if est_super && presse && super_seule {
++            self.numero = self.numero.wrapping_add(1);
++            self.etat = Etat::Armee(self.numero);
++            return Geste::Attendre(self.numero);
++        }
++        self.etat = Etat::Repos;
++        if !presse {
++            return Geste::Rien;
++        }
++        if super_seule {
++            return fil(touche).map_or(Geste::Rien, Geste::Fil);
++        }
++        if bureau_vide && !m.logo && !m.ctrl && !m.alt {
++            if matches!(sym, Keysym::Up | Keysym::Down | Keysym::Left | Keysym::Right) {
++                return Geste::Ouvrir;
++            }
++            // Lettres et chiffres seulement : ce caractère finit dans une commande.
++            if let Some(c) = sym.key_char().filter(|c| c.is_alphanumeric()) {
++                return Geste::Chercher(c);
++            }
++        }
++        Geste::Rien
++    }
++
++    /// Le compte à rebours est fini. Vrai si c'est toujours le même appui.
++    fn ouvrir(&mut self, numero: u32) -> bool {
++        let oui = self.etat == Etat::Armee(numero);
++        if oui {
++            self.etat = Etat::Ouverte;
++        }
++        oui
++    }
++
++    /// Super sert à autre chose, par exemple déplacer une fenêtre à la souris.
++    pub fn desarmer(&mut self) {
++        if matches!(self.etat, Etat::Armee(_)) {
++            self.etat = Etat::Repos;
++        }
++    }
++}
++
++/// Commande à lancer pour ce geste. Rien d'autre que ces formes ne part vers le shell.
++pub fn commande(geste: Geste) -> Option<String> {
++    match geste {
++        Geste::Fil(n) => Some(format!("seda-volets fil {n}")),
++        Geste::Chercher(c) if c.is_alphanumeric() => Some(format!("seda-volets chercher {c}")),
++        Geste::Ouvrir => Some("seda-volets roue".into()),
++        _ => None,
++    }
++}
++
++impl State {
++    pub(super) fn roue_attendre(&mut self, numero: u32, source: &InputBackendId, seat: &Seat<State>) {
++        let (source, seat) = (source.clone(), seat.clone());
++        let pose = self.common.event_loop_handle.insert_source(
++            Timer::from_duration(MAINTIEN),
++            move |_, _, state| {
++                let libre = {
++                    let shell = state.common.shell.read();
++                    shell.session_lock.is_none() && shell.vue.is_none()
++                };
++                if libre && state.common.seda_roue.ouvrir(numero) {
++                    // Relâcher Super ne doit plus ouvrir la vue des fenêtres.
++                    seat.modifiers_shortcut_queue().clear(&source);
++                    state.spawn_command("seda-volets roue-tenue".into());
++                }
++                TimeoutAction::Drop
++            },
++        );
++        if let Err(err) = pose {
++            tracing::warn!(?err, "seda : compte à rebours impossible");
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const SUPER: ModifiersState = ModifiersState {
++        logo: true,
++        ..RIEN
++    };
++    const RIEN: ModifiersState = ModifiersState {
++        ctrl: false,
++        alt: false,
++        shift: false,
++        caps_lock: false,
++        logo: false,
++        num_lock: false,
++        iso_level3_shift: false,
++        iso_level5_shift: false,
++        serialized: smithay::input::keyboard::SerializedMods {
++            depressed: 0,
++            latched: 0,
++            locked: 0,
++            layout_effective: 0,
++        },
++    };
++
++    fn k(evdev: u32) -> Keycode {
++        Keycode::new(evdev + 8)
++    }
++
++    fn super_pressee(r: &mut Roue) -> u32 {
++        match r.touche(k(125), Keysym::Super_L, KeyState::Pressed, &SUPER, false) {
++            Geste::Attendre(n) => n,
++            g => panic!("{g:?}"),
++        }
++    }
++
++    #[test]
++    fn appui_bref_laisse_faire() {
++        let mut r = Roue::default();
++        let n = super_pressee(&mut r);
++        let g = r.touche(k(125), Keysym::Super_L, KeyState::Released, &RIEN, false);
++        assert_eq!(g, Geste::Rien);
++        assert!(!r.ouvrir(n), "relâchée avant la fin");
++    }
++
++    #[test]
++    fn maintien_ouvre_puis_donne_les_touches_a_la_roue() {
++        let mut r = Roue::default();
++        let n = super_pressee(&mut r);
++        assert!(r.ouvrir(n));
++        assert_eq!(r.touche(k(18), Keysym::e, KeyState::Pressed, &SUPER, false), Geste::Laisser);
++        assert_eq!(r.touche(k(105), Keysym::Left, KeyState::Pressed, &SUPER, false), Geste::Laisser);
++        assert_eq!(r.etat, Etat::Ouverte);
++        assert_eq!(r.touche(k(125), Keysym::Super_L, KeyState::Released, &RIEN, false), Geste::Laisser);
++        assert_eq!(r.etat, Etat::Repos);
++        // Un ancien compte à rebours ne rouvre rien.
++        let m = super_pressee(&mut r);
++        assert!(!r.ouvrir(n));
++        assert!(r.ouvrir(m));
++    }
++
++    #[test]
++    fn super_et_une_touche_ouvre_tout_de_suite() {
++        let mut r = Roue::default();
++        let n = super_pressee(&mut r);
++        assert_eq!(r.touche(k(18), Keysym::e, KeyState::Pressed, &SUPER, false), Geste::Fil(1));
++        assert!(!r.ouvrir(n));
++        // La même place donne le même fil, quelle que soit la lettre.
++        assert_eq!(r.touche(k(16), Keysym::a, KeyState::Pressed, &SUPER, false), Geste::Fil(7));
++        assert_eq!(r.touche(k(16), Keysym::q, KeyState::Pressed, &SUPER, false), Geste::Fil(7));
++        // S, au centre, garde son raccourci. Avec Maj aussi.
++        assert_eq!(r.touche(k(31), Keysym::s, KeyState::Pressed, &SUPER, false), Geste::Rien);
++        let maj = ModifiersState { shift: true, ..SUPER };
++        assert_eq!(r.touche(k(46), Keysym::C, KeyState::Pressed, &maj, false), Geste::Rien);
++    }
++
++    #[test]
++    fn souris_desarme() {
++        let mut r = Roue::default();
++        let n = super_pressee(&mut r);
++        r.desarmer();
++        assert!(!r.ouvrir(n));
++    }
++
++    #[test]
++    fn taper_sur_le_bureau_vide() {
++        let mut r = Roue::default();
++        assert_eq!(r.touche(k(33), Keysym::f, KeyState::Pressed, &RIEN, true), Geste::Chercher('f'));
++        assert_eq!(r.touche(k(33), Keysym::f, KeyState::Pressed, &RIEN, false), Geste::Rien);
++        assert_eq!(r.touche(k(33), Keysym::f, KeyState::Released, &RIEN, true), Geste::Rien);
++        assert_eq!(r.touche(k(103), Keysym::Up, KeyState::Pressed, &RIEN, true), Geste::Ouvrir);
++        // Rien qui puisse avoir un sens pour un shell.
++        for s in [Keysym::semicolon, Keysym::dollar, Keysym::space, Keysym::Return, Keysym::grave] {
++            assert_eq!(r.touche(k(50), s, KeyState::Pressed, &RIEN, true), Geste::Rien);
++        }
++        assert_eq!(commande(Geste::Chercher(';')), None);
++        assert_eq!(commande(Geste::Fil(3)).as_deref(), Some("seda-volets fil 3"));
++    }
++}
 diff --git a/src/shell/focus/mod.rs b/src/shell/focus/mod.rs
 index 1276887..94535ec 100644
 --- a/src/shell/focus/mod.rs
@@ -2707,3 +3059,72 @@ index 0000000..5baac64
 +        }
 +    }
 +}
+diff --git a/src/state.rs b/src/state.rs
+index e88f00c..ee217d7 100644
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -234,6 +234,8 @@ smithay::delegate_dispatch2!(State);
+ #[derive(Debug)]
+ pub struct Common {
+     pub config: Config,
++    /// Seda OS : suivi de Super maintenue
++    pub seda_roue: crate::input::seda_toile::Roue,
+ 
+     pub socket: OsString,
+     pub display_handle: DisplayHandle,
+@@ -778,6 +780,7 @@ impl State {
+         State {
+             common: Common {
+                 config,
++                seda_roue: Default::default(),
+                 socket,
+                 display_handle: dh.clone(),
+                 event_loop_handle: handle,
+diff --git a/src/wayland/handlers/virtual_keyboard.rs b/src/wayland/handlers/virtual_keyboard.rs
+index e00fe74..675c639 100644
+--- a/src/wayland/handlers/virtual_keyboard.rs
++++ b/src/wayland/handlers/virtual_keyboard.rs
+@@ -12,12 +12,14 @@ use smithay::{
+         },
+     },
+ };
+-use std::{any::Any, cell::RefCell, sync::Arc};
++use std::{any::Any, cell::{Cell, RefCell}, sync::Arc};
+ use tracing::error;
+ 
+ #[derive(Default)]
+ struct SeatVirtualKeyboardData {
+     active_virtual_keyboard_keymap: RefCell<Option<Arc<str>>>,
++    // Seda : verrous (Maj, Verr Num) et disposition d'avant, à rendre ensuite.
++    seda_avant: Cell<Option<(u32, u32)>>,
+ }
+ 
+ // Clear stored virtual keyboard keymap, before updating keyboard's keymap
+@@ -65,7 +67,12 @@ pub fn update_virtual_keyboard_keymap<B: InputBackend>(
+         // Same virtual keyboard keymap is already active
+         (Some(keymap), Some(active_keymap)) if Arc::ptr_eq(&keymap, active_keymap) => {}
+         // Activate new virtual keyboard keymap
+-        (Some(keymap), _) => {
++        (Some(keymap), active) => {
++            if active.is_none() {
++                let mods = keyboard.modifier_state().serialized;
++                data.seda_avant
++                    .set(Some((mods.locked, mods.layout_effective)));
++            }
+             if let Err(err) = keyboard.set_keymap_from_string(state, keymap.to_string()) {
+                 error!(?err, "Failed to apply virtual keyboard keymap");
+             }
+@@ -77,6 +84,13 @@ pub fn update_virtual_keyboard_keymap<B: InputBackend>(
+             if let Err(err) = keyboard.set_xkb_config(state, xkb_config_to_wl(&conf)) {
+                 error!(?err, "Failed to load provided xkb config");
+             }
++            // Seda : changer de clavier les remettait à zéro.
++            if let Some((verrous, disposition)) = data.seda_avant.take() {
++                let tenues = keyboard.modifier_state().serialized.depressed;
++                keyboard.with_xkb_state(state, |mut context| {
++                    context.set_modifier_mask(tenues, 0, verrous, disposition)
++                });
++            }
+             *active_virtual_keyboard_keymap = None;
+         }
+     }

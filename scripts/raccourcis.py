@@ -15,6 +15,7 @@ SEDA = {
     ((S,), "Return"): "System(Terminal)",
     ((S,), "e"): "System(HomeFolder)",
     ((S,), "c"): 'Spawn("cosmic-edit")',
+    ((S, MAJ), "c"): 'Spawn("seda-volets controle")',
     ((S, MAJ), "i"): 'Spawn("cosmic-settings")',
     ((CTRL, MAJ), "Escape"): 'Spawn("cosmic-monitor")',
     # Fenêtres et écran
