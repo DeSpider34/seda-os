@@ -65,7 +65,7 @@ struct Ouvert {
 /// Dernier état donné au peintre : on ne lui envoie que ce qui change.
 #[derive(PartialEq)]
 struct Montre {
-    empreinte: (u32, String, String),
+    empreinte: (u32, (i8, i8), String, String),
     couleurs: Couleurs,
     bureau: bool,
     roue: Option<Roue>,
@@ -584,7 +584,8 @@ impl Volets {
                 Task::none()
             }
             Message::Heure => {
-                self.toile.heure = toile::maintenant();
+                let secondes = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                self.toile.passer(secondes, seda::oled::protege);
                 Task::none()
             }
             Message::Places(p) => {

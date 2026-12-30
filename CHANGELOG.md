@@ -1,5 +1,42 @@
 # Nouveautés
 
+## 0.6
+
+Tes fichiers à l'abri, tes fenêtres bien rangées, et des écrans externes sans histoire.
+
+### Nouveau
+- **Sauvegarde** : branche un disque ou une clé, choisis-le, c'est tout. La copie est chiffrée, reprend toute seule chaque heure et à chaque branchement, et garde les anciennes versions. Un fichier abîmé se retrouve tel qu'il était.
+- **La grille** : tire une fenêtre vers le haut de l'écran et lâche-la dans une case. Au clavier : `Super` + `Ctrl` + `G`, puis encore pour la case suivante.
+- **Sites en applis** : un site a son icône, sa fenêtre, ses propres comptes, et sa place dans le lanceur et l'Orbe.
+- **Protection des écrans OLED** : après une minute sans rien toucher, la barre et le dock s'assombrissent. L'Orbe se déplace de quelques pixels, et l'écran s'éteint après cinq minutes. Un seul interrupteur dans Apparence Seda.
+- **Les fenêtres retrouvent leur place** quand tu rebranches un écran, et l'écran revient sur l'espace qu'il montrait.
+- **Choix du navigateur** au premier démarrage : Firefox, Brave, Chrome, Vivaldi, Zen ou Chromium.
+- **Documents Word** : des polices aux mêmes dimensions que Calibri, Cambria, Arial et Times gardent la mise en page.
+
+### Écrans externes
+- **Meilleure fréquence d'office** : un écran externe démarre à sa fréquence la plus haute, même s'il conseille 60 Hz. Ton choix dans Réglages › Affichage reste toujours prioritaire, et il est retenu.
+- **Câble ou carte trop faible** : si une fréquence est refusée, Seda essaie celle du dessous au lieu d'éteindre l'écran.
+- L'écran du portable garde sa place. L'écran externe arrive à sa droite.
+
+### Corrigé
+- **Image figée** en débranchant un écran dupliqué : le portable restait accroché à l'écran absent.
+- **Écran changé pendant la veille**, ou sur la même prise : Seda gardait les réglages de l'ancien.
+- Un écran éteint après un échec ne l'est plus pour toujours : il a une nouvelle chance au branchement suivant.
+- Une carte graphique qui répond trop tôt après un branchement est relue, jusqu'à trois fois.
+- Sur un PC très chargé, brancher et débrancher vite pouvait fermer Discord, Steam et les autres applis X11.
+- Une panne d'affichage ne fait plus tourner le processeur à fond.
+- Après un débranchement, `Super` + `Maj` + `Alt` + flèche envoyait la fenêtre active nulle part jusqu'au prochain clic.
+- **Sécurité** : deux failles publiées le 29 décembre dans des bibliothèques (zbus et zvariant) sont corrigées.
+
+### À vérifier sur ton PC
+- [ ] Sauvegarde : note ton code, laisse la première copie finir, puis ouvre une ancienne version
+- [ ] Tire une fenêtre en haut de l'écran, puis essaie `Super` + `Ctrl` + `G`
+- [ ] Ajoute un site, ferme sa fenêtre, rouvre-le : tu es toujours connecté
+- [ ] Débranche puis rebranche l'écran externe : les fenêtres reviennent à leur place
+- [ ] Branche l'écran externe, puis lis sa fréquence dans Réglages › Affichage
+- [ ] `Super` + `P`, dupliquer, puis débranche le câble : le portable continue
+- [ ] Mets en veille, débranche, réveille
+
 ## 0.5.2
 
 L'Orbe retrouve sa fluidité.

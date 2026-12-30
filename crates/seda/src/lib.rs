@@ -26,8 +26,12 @@ pub mod infos;
 pub mod labo;
 pub mod maj;
 pub mod materiel;
+pub mod navigateurs;
+pub mod oled;
 pub mod recherche;
+pub mod sauvegarde;
 pub mod securite;
+pub mod sites;
 pub mod toile;
 
 const PANNEAUX: &str = "com.system76.CosmicPanel";

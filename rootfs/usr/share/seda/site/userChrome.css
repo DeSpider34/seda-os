@@ -1,0 +1,17 @@
+/* Un site en appli : ni onglets ni adresse, tant qu'on n'en a pas besoin. */
+
+/* Les onglets reviennent dès qu'un lien en ouvre un deuxième. */
+#TabsToolbar:not(:has(.tabbrowser-tab:not([hidden]) ~ .tabbrowser-tab:not([hidden]))) {
+  visibility: collapse !important;
+}
+
+/* Ctrl+L montre l'adresse, le temps de la lire ou de la changer. */
+#nav-bar:not(:focus-within) {
+  max-height: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+}
+
+#PersonalToolbar { visibility: collapse !important; }
+#navigator-toolbox { border-bottom: 0 !important; }

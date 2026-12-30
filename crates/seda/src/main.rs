@@ -17,10 +17,12 @@ Usage : seda <commande>
   effets complets|legers      verre dépoli, ou fluidité maximale
   transition <nom>            entre deux bureaux : cube, vague, carrousel, glissement
   alt-tab <nom>               fenêtres : cartes, carrousel, grille, liste
+  oled oui|non                protège l'écran : barre assombrie au repos, Orbe qui bouge
   super fenetres|recherche    ce que fait la touche Super, seule
   bulle <lien ou fichier>     ouvre dans un espace jetable (seda bulle --aide)
   labo                        entre dans le Labo
   reseau                      applis coupées d'Internet. Couper : seda reseau couper <appli>
+  sauvegarde                  état. Copier tout de suite : seda sauvegarde maintenant
   materiel                    vérifie son, micro, écrans, Wi-Fi et pilotes
   retablir                    remet les couleurs, fonds, icônes et polices d'origine de Seda
   reparer                     la même chose, seulement si un thème de COSMIC a pris la place
@@ -59,6 +61,7 @@ fn executer(args: &[&str]) -> Result<Resultat, Erreur> {
         ["transition", v] => regler(Transition::lire(v), seda::choisir_transition),
         ["alt-tab", v] => regler(Alternance::lire(v), seda::choisir_alternance),
         ["super", v] => regler(ToucheSuper::lire(v), seda::choisir_touche_super),
+        ["oled", v @ ("oui" | "non")] => seda::oled::proteger(*v == "oui").map(|()| Resultat::Fait),
         ["retablir"] => seda::retablir().map(|()| Resultat::Fait),
         ["reparer"] => seda::reparer().map(|()| Resultat::Fait),
         ["materiel"] => Ok(Resultat::Texte(seda::materiel::rapport())),
@@ -99,6 +102,30 @@ fn reseau(args: &[&str]) -> Option<io::Result<String>> {
     }
 }
 
+/// Sauvegarde des fichiers. `None` : commande inconnue.
+fn sauvegarde(args: &[&str]) -> Option<Result<String, String>> {
+    use seda::sauvegarde as s;
+    match args {
+        [] => Some(Ok(match s::etat() {
+            s::Etat { choix: None, .. } => "Aucun disque choisi : ouvre l'appli Sauvegarde\n".into(),
+            e => format!(
+                "disque {} ({})\ndernière sauvegarde {}\nautomatique {}\n{}",
+                e.choix.map(|c| c.nom).unwrap_or_default(),
+                if e.branche { "branché" } else { "débranché" },
+                e.derniere.map_or("jamais".into(), s::il_y_a),
+                if e.automatique { "oui" } else { "non" },
+                e.erreur.map(|x| format!("dernier problème : {x}\n")).unwrap_or_default(),
+            ),
+        })),
+        ["maintenant"] => Some(s::lancer().map(|()| "Sauvegarde lancée\n".into())),
+        // Lancées par systemd.
+        ["automatique"] => Some(s::sauvegarder(true).map(|()| String::new())),
+        ["travail"] => Some(s::sauvegarder(false).map(|()| String::new())),
+        ["versions"] => Some(s::versions().map(|v| v.iter().map(|v| format!("{}\n", v.quand)).collect())),
+        _ => None,
+    }
+}
+
 /// Laisse la place à un autre programme. Ne revient qu'en cas d'échec.
 fn ceder(mut c: Command) -> ExitCode {
     let e = c.exec();
@@ -124,6 +151,24 @@ fn main() -> ExitCode {
             c.args(seda::labo::entrer());
             return ceder(c);
         }
+        // Lancé par l'icône d'un site.
+        Some("site") if bruts.len() == 2 => {
+            let id = bruts[1].to_string_lossy();
+            if seda::sites::montrer(&id) {
+                return ExitCode::SUCCESS;
+            }
+            return match seda::sites::ouvrir(&id) {
+                Ok(c) => ceder(c),
+                Err(e) => {
+                    // Lancé d'une icône, personne ne lit le terminal.
+                    let _ = Command::new("/usr/bin/notify-send")
+                        .args(["--app-name=Sites en applis", "--icon=org.seda.Sites", "--", "Ce site ne s'ouvre pas", &e])
+                        .status();
+                    eprintln!("Erreur : {e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         _ => {}
     }
     // `args_os` : un argument qui n'est pas de l'UTF-8 ne fait pas planter.
@@ -139,6 +184,20 @@ fn main() -> ExitCode {
             }
             Err(e) => {
                 eprintln!("Erreur : Sentinelle : {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if let ["sauvegarde", suite @ ..] = args.as_slice()
+        && let Some(r) = sauvegarde(suite)
+    {
+        return match r {
+            Ok(t) => {
+                let _ = io::stdout().write_all(t.as_bytes());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Erreur : {e}");
                 ExitCode::FAILURE
             }
         };

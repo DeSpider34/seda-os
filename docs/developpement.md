@@ -8,7 +8,7 @@ Il faut un Linux de la famille Ubuntu ou Debian (Zorin convient), 40 Go libres e
 
 ```sh
 sudo make deps   # une seule fois
-make iso         # crée out/seda-os-0.5.2-amd64.iso
+make iso         # crée out/seda-os-0.6-amd64.iso
 make vm          # l'essaie dans une machine virtuelle
 ```
 
@@ -54,6 +54,8 @@ La clé privée ne doit jamais aller sur GitHub : qui la possède peut installer
 | Les applis installées | `config/packages/` |
 | Les outils de base du terminal | `config/packages/outils.list` **et** `paquets/seda-bureau.control` |
 | Le navigateur de Bulle | `rootfs/usr/share/seda/bulle/` |
+| Ce que la sauvegarde ignore, et combien de versions elle garde | `crates/seda/src/sauvegarde.rs` |
+| Les sites proposés, et l'allure de leur fenêtre | `crates/seda/src/sites.rs`, `rootfs/usr/share/seda/site/` |
 | Les outils et cibles du Labo | `crates/seda/src/labo.rs` |
 | Les pilotes et firmwares | `config/packages/materiel.list`, contrôlés par `config/materiel.txt` |
 | Le terminal | `rootfs/etc/seda/zshrc` |
@@ -96,6 +98,8 @@ seda retablir                   # couleurs, fonds, icônes et polices d'origine
 seda bulle <lien ou fichier>    # espace jetable (seda bulle --aide)
 seda reseau                     # applis coupées. couper <appli>, rendre <appli>
 seda labo                       # terminal du Labo
+seda sauvegarde                 # état. maintenant, versions
+seda oled oui|non               # protection des écrans OLED
 seda materiel                   # son, micro, écrans, Wi-Fi et pilotes
 seda info                       # résumé de la machine
 ```
@@ -114,7 +118,7 @@ Un thème retouché à la main n'est pas touché.
 
 `patchs/` contient nos changements, appliqués à une version exacte de COSMIC (`config/seda.conf`) :
 
-- **cosmic-comp** : transitions Cube, Vague de soie et Carrousel, vue de toutes les fenêtres, Alt+Tab visuel, touche Super maintenue pour la roue. S'il plante trois fois en une minute, le système revient seul à l'original.
+- **cosmic-comp** : transitions Cube, Vague de soie et Carrousel, vue de toutes les fenêtres, Alt+Tab visuel, touche Super maintenue pour la roue, réglage des écrans externes (`src/backend/kms/seda_ecrans.rs`), place des fenêtres par écran (`seda_places.rs`), grille (`seda_grille.rs`), protection OLED (`seda_oled.rs`). S'il plante trois fois en une minute, le système revient seul à l'original.
 - **cosmic-files** : vues Galerie et Colonnes, barre unique, barre latérale en icônes, terminal intégré, aperçu rapide avec Espace. Les opérations sur les fichiers restent celles de COSMIC.
 - **cosmic-greeter** : écrans de connexion et de verrouillage Seda. La vérification du mot de passe reste celle de COSMIC. L'empreinte digitale s'y ajoute au verrouillage.
 - **cosmic-panel** : la touche Alt Gr marche dans les fenêtres de la barre, par exemple pour un mot de passe Wi-Fi.

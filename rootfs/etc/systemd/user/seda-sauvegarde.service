@@ -1,0 +1,12 @@
+[Unit]
+Description=Sauvegarde des fichiers personnels
+Documentation=https://github.com/DeSpider34/seda-os
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/seda sauvegarde travail
+# Passe après tout le reste : l'ordinateur reste fluide pendant la copie.
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=1500M

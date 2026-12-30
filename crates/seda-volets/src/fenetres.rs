@@ -17,7 +17,7 @@ use cosmic::cctk::toplevel_info::{ToplevelInfoHandler, ToplevelInfoState};
 use cosmic::cctk::toplevel_management::{ToplevelManagerHandler, ToplevelManagerState};
 use cosmic::cctk::wayland_client::globals::registry_queue_init;
 use cosmic::cctk::wayland_client::protocol::{wl_output::WlOutput, wl_seat::WlSeat};
-use cosmic::cctk::wayland_client::{Connection, Proxy, QueueHandle, WEnum};
+use cosmic::cctk::wayland_client::{Connection, EventQueue, Proxy, QueueHandle, WEnum};
 use cosmic::cctk::wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_handle_v1::ExtForeignToplevelHandleV1;
 use futures::channel::mpsc::UnboundedSender;
 
@@ -109,14 +109,34 @@ pub fn suivre(vers: UnboundedSender<Vec<Fenetre>>) {
     });
 }
 
-fn boucle(vers: UnboundedSender<Vec<Fenetre>>) -> Result<(), Box<dyn std::error::Error>> {
+/// Ramène devant la fenêtre la plus récente de cette appli. Faux si aucune n'est ouverte.
+pub fn montrer(appli: &str) -> bool {
+    let (vers, _garde) = futures::channel::mpsc::unbounded();
+    let Ok((mut file, mut suivi)) = ouvrir(vers) else { return false };
+    // Le bureau annonce les fenêtres tout de suite, mais leurs détails à l'image suivante.
+    for _ in 0..75 {
+        if file.roundtrip(&mut suivi).is_err() {
+            return false;
+        }
+        if suivi.fenetres.iter().any(|f| f.appli == appli && f.montrer()) {
+            // Laisse la demande arriver avant de raccrocher.
+            return file.roundtrip(&mut suivi).is_ok();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    false
+}
+
+type Ouverture = Result<(EventQueue<Suivi>, Suivi), Box<dyn std::error::Error>>;
+
+fn ouvrir(vers: UnboundedSender<Vec<Fenetre>>) -> Ouverture {
     let lien = Connection::connect_to_env()?;
-    let (globales, mut file) = registry_queue_init::<Suivi>(&lien)?;
+    let (globales, file) = registry_queue_init::<Suivi>(&lien)?;
     let q = file.handle();
     let registre = RegistryState::new(&globales);
     let infos = ToplevelInfoState::try_new(&registre, &q).ok_or("liste des fenêtres indisponible")?;
     let gestion = ToplevelManagerState::try_new(&registre, &q).ok_or("gestion des fenêtres indisponible")?;
-    let mut suivi = Suivi {
+    let suivi = Suivi {
         vers,
         lien,
         fenetres: Vec::new(),
@@ -126,6 +146,11 @@ fn boucle(vers: UnboundedSender<Vec<Fenetre>>) -> Result<(), Box<dyn std::error:
         gestion,
         registre,
     };
+    Ok((file, suivi))
+}
+
+fn boucle(vers: UnboundedSender<Vec<Fenetre>>) -> Result<(), Box<dyn std::error::Error>> {
+    let (mut file, mut suivi) = ouvrir(vers)?;
     while !suivi.vers.is_closed() {
         file.blocking_dispatch(&mut suivi)?;
     }

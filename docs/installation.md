@@ -12,12 +12,12 @@ Compte environ une demi-heure, dont dix minutes devant l'écran.
 
 ## 1. Préparer la clé
 
-Récupère `seda-os-0.5.2-amd64.iso` : dans les [Releases](../../../releases) si la version y est, sinon [construis-la](developpement.md).
+Récupère `seda-os-0.6-amd64.iso` : dans les [Releases](../../../releases) si la version y est, sinon [construis-la](developpement.md).
 
 Vérifie qu'elle est arrivée intacte, avec le fichier `.sha256` fourni à côté :
 
 ```sh
-sha256sum -c seda-os-0.5.2-amd64.iso.sha256
+sha256sum -c seda-os-0.6-amd64.iso.sha256
 ```
 
 Puis mets-la sur la clé avec l'outil de ton choix :
@@ -122,6 +122,7 @@ Prends deux minutes pour lire les [raccourcis](raccourcis.md) : c'est là que Se
 |---|---|
 | La clé n'apparaît pas au démarrage | Un autre port USB, ou réécris la clé |
 | Écran noir après le menu | Redémarre et choisis l'entrée **Affichage de secours** |
+| Écran externe bloqué à 60 Hz | Choisis la fréquence dans Réglages › Affichage. Si elle manque, essaie un autre câble ou une autre prise |
 | Pas de Wi-Fi | Branche ton téléphone en USB et partage sa connexion, puis fais les mises à jour |
 | L'installateur ne voit pas le disque | Dans le BIOS, passe le stockage de RAID ou RST à **AHCI**. Attention, un Windows déjà installé peut ne plus démarrer |
 | Une mise à jour a cassé quelque chose | Touche `Échap` à l'allumage, puis « Restaurer une version plus ancienne ». [Voir le menu](images/demarrage.webp) |

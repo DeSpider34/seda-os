@@ -1,8 +1,8 @@
 diff --git a/cosmic-comp-config/src/lib.rs b/cosmic-comp-config/src/lib.rs
-index e020edc..495341f 100644
+index e020edc..39a3ad8 100644
 --- a/cosmic-comp-config/src/lib.rs
 +++ b/cosmic-comp-config/src/lib.rs
-@@ -115,6 +115,14 @@ pub struct CosmicCompConfig {
+@@ -115,6 +115,16 @@ pub struct CosmicCompConfig {
      pub cursor_size: Option<u32>,
      pub activation_policy: ActivationPolicy,
      pub decoration_preference: DecorationPreference,
@@ -14,10 +14,12 @@ index e020edc..495341f 100644
 +    pub seda_super: workspace::ActionSuper,
 +    /// Seda OS : bureau « Toile », avec la roue sur Super maintenue
 +    pub seda_toile: bool,
++    /// Seda OS : assombrit la barre et le dock quand rien ne bouge
++    pub seda_oled: bool,
  }
  
  impl Default for CosmicCompConfig {
-@@ -156,6 +164,10 @@ impl Default for CosmicCompConfig {
+@@ -156,6 +166,11 @@ impl Default for CosmicCompConfig {
              cursor_size: None,
              activation_policy: ActivationPolicy::default(),
              decoration_preference: DecorationPreference::default(),
@@ -25,6 +27,7 @@ index e020edc..495341f 100644
 +            seda_alternance: Default::default(),
 +            seda_super: Default::default(),
 +            seda_toile: false,
++            seda_oled: true,
          }
      }
  }
@@ -74,8 +77,573 @@ index 6267626..dc58c4c 100644
  #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
  pub enum WorkspaceMode {
      #[default]
+diff --git a/src/backend/kms/device.rs b/src/backend/kms/device.rs
+index 2eb14d1..0c831c4 100644
+--- a/src/backend/kms/device.rs
++++ b/src/backend/kms/device.rs
+@@ -2,7 +2,7 @@
+ 
+ use crate::{
+     backend::{
+-        kms::render::gles::GbmGlowBackend,
++        kms::{render::gles::GbmGlowBackend, seda_ecrans},
+         render::{CLEAR_COLOR, CursorMode, GlMultiRenderer, init_shaders, output_elements},
+     },
+     config::{CompTransformDef, EdidProduct, ScreenFilter},
+@@ -37,7 +37,7 @@ use smithay::{
+     output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel},
+     reexports::{
+         calloop::{LoopHandle, RegistrationToken},
+-        drm::control::{Device as ControlDevice, ModeTypeFlags, connector, crtc},
++        drm::control::{Device as ControlDevice, ModeFlags, ModeTypeFlags, connector, crtc},
+         gbm::BufferObjectFlags as GbmBufferFlags,
+         rustix::fs::{Dev as dev_t, OFlags},
+         wayland_server::DisplayHandle,
+@@ -308,7 +308,9 @@ impl State {
+                         device.inner.surfaces.remove(&crtc).unwrap().drop_and_join();
+                     }
+ 
+-                    if !changes.added.iter().any(|(c, _)| c == &conn) {
++                    if changes.replaced.contains(&conn)
++                        || !changes.added.iter().any(|(c, _)| c == &conn)
++                    {
+                         outputs_removed.push(
+                             device
+                                 .inner
+@@ -659,6 +661,43 @@ impl State {
+ pub struct OutputChanges {
+     pub added: Vec<(connector::Handle, Option<crtc::Handle>)>,
+     pub removed: Vec<connector::Handle>,
++    /// Seda : prises où un autre écran a pris la place du précédent. Elles sont aussi dans
++    /// `added` et `removed`.
++    pub replaced: Vec<connector::Handle>,
++}
++
++/// Seda : modes annoncés par l'écran la dernière fois qu'on l'a lu
++struct ModesLus(std::sync::Mutex<Vec<seda_ecrans::ModeVu>>);
++
++fn modes_vus(conn_info: &connector::Info) -> Vec<seda_ecrans::ModeVu> {
++    conn_info
++        .modes()
++        .iter()
++        .map(|m| seda_ecrans::ModeVu {
++            taille: m.size(),
++            frequence: drm_helpers::calculate_refresh_rate(*m),
++            entrelace: m.flags().contains(ModeFlags::INTERLACE),
++        })
++        .collect()
++}
++
++/// Seda : est-ce toujours le même écran, avec les mêmes possibilités ? Un écran remplacé
++/// pendant la veille, ou un câble trop faible pour les hautes fréquences, change la réponse.
++fn meme_ecran(drm: &DrmDevice, output: &Output, conn: connector::Handle) -> bool {
++    let Ok(info) = drm.get_connector(conn, false) else {
++        return true;
++    };
++    let memes_modes = output.user_data().get::<ModesLus>().is_none_or(|lus| {
++        !seda_ecrans::modes_differents(&lus.0.lock().unwrap(), &modes_vus(&info))
++    });
++    // Une carte d'identité illisible ne prouve rien
++    let meme_identite = drm_helpers::edid_info(drm, conn).map_or(true, |edid| {
++        let vu = output.physical_properties();
++        edid.make().is_none_or(|m| m == vu.make)
++            && edid.model().is_none_or(|m| m == vu.model)
++            && edid.serial().is_none_or(|s| s == vu.serial_number)
++    });
++    memes_modes && meme_identite
+ }
+ 
+ #[derive(Debug, thiserror::Error)]
+@@ -827,7 +866,19 @@ impl Device {
+             )
+             .collect::<HashMap<connector::Handle, crtc::Handle>>();
+ 
+-        let added = config
++        let replaced = self
++            .inner
++            .outputs
++            .iter()
++            .filter(|(conn, output)| {
++                config.contains_key(conn)
++                    && !self.inner.leased_connectors.iter().any(|(c, _)| c == *conn)
++                    && !meme_ecran(self.drm.device(), output, **conn)
++            })
++            .map(|(conn, _)| *conn)
++            .collect::<Vec<_>>();
++
++        let mut added = config
+             .iter()
+             .filter(|(conn, maybe)| match (surfaces.get(conn), maybe) {
+                 (Some(current_crtc), Some(new_crtc)) => current_crtc != new_crtc,
+@@ -839,7 +890,7 @@ impl Device {
+             .map(|(conn, crtc)| (*conn, *crtc))
+             .collect::<Vec<_>>();
+ 
+-        let removed = self
++        let mut removed = self
+             .inner
+             .outputs
+             .iter()
+@@ -853,7 +904,21 @@ impl Device {
+             .map(|(conn, _)| *conn)
+             .collect::<Vec<_>>();
+ 
+-        Ok(OutputChanges { added, removed })
++        for conn in &replaced {
++            info!(?conn, "Another display is now plugged in here");
++            if !removed.contains(conn) {
++                removed.push(*conn);
++            }
++            if !added.iter().any(|(c, _)| c == conn) {
++                added.push((*conn, config.get(conn).copied().flatten()));
++            }
++        }
++
++        Ok(OutputChanges {
++            added,
++            removed,
++            replaced,
++        })
+     }
+ 
+     pub fn lock(&mut self) -> LockedDevice<'_> {
+@@ -899,11 +964,16 @@ impl LockedDevice<'_> {
+ 
+         if !flag {
+             let now = clock.now();
++            // Seda : même précaution que dans `apply_config_for_outputs`
++            let dans_le_bureau = {
++                let shell = shell.read();
++                shell.outputs().cloned().collect::<Vec<_>>()
++            };
+             let output_map = self
+                 .inner
+                 .surfaces
+                 .iter()
+-                .filter(|(_, s)| s.is_active())
++                .filter(|(_, s)| s.is_active() && dans_le_bureau.contains(&s.output))
+                 .map(|(crtc, surface)| (*crtc, surface.output.clone()))
+                 .collect::<HashMap<_, _>>();
+ 
+@@ -1256,6 +1326,21 @@ fn populate_modes(
+         anyhow::bail!("No mode found");
+     };
+ 
++    let preferred_mode = OutputMode {
++        size: (mode.size().0 as i32, mode.size().1 as i32).into(),
++        refresh: drm_helpers::calculate_refresh_rate(mode) as i32,
++    };
++
++    // Seda : la définition conseillée, à la meilleure fréquence de l'écran
++    let mode = {
++        let vus = modes_vus(&conn_info);
++        let conseille = conn_info.modes().iter().position(|m| *m == mode).unwrap_or(0);
++        let ideal = seda_ecrans::mode_ideal(&vus, conseille, output.is_internal());
++        let lus = output.user_data();
++        lus.insert_if_missing_threadsafe(|| ModesLus(Default::default()));
++        *lus.get::<ModesLus>().unwrap().0.lock().unwrap() = vus;
++        conn_info.modes().get(ideal).copied().unwrap_or(mode)
++    };
+     let refresh_rate = drm_helpers::calculate_refresh_rate(mode);
+     let output_mode = OutputMode {
+         size: (mode.size().0 as i32, mode.size().1 as i32).into(),
+@@ -1279,7 +1364,7 @@ fn populate_modes(
+     {
+         output.delete_mode(mode);
+     }
+-    output.set_preferred(output_mode);
++    output.set_preferred(preferred_mode);
+ 
+     if new_config {
+         let scale = conn_info
+diff --git a/src/backend/kms/mod.rs b/src/backend/kms/mod.rs
+index df06dd6..2a381c3 100644
+--- a/src/backend/kms/mod.rs
++++ b/src/backend/kms/mod.rs
+@@ -62,6 +62,7 @@ use std::{
+ mod device;
+ mod drm_helpers;
+ pub mod render;
++pub mod seda_ecrans;
+ mod surface;
+ use device::*;
+ pub(crate) use surface::Surface;
+@@ -216,7 +217,12 @@ pub fn init_backend(
+     }
+     state.update_default_feedback();
+ 
+-    if let Err(err) = state.refresh_output_config() {
++    let externes = outputs
++        .iter()
++        .filter(|o| !o.is_internal())
++        .cloned()
++        .collect::<Vec<_>>();
++    if let Err(err) = state.appliquer_ecrans(&externes) {
+         info!(
+             ?err,
+             "Couldn't enable all found outputs, trying to disable outputs."
+@@ -396,7 +402,11 @@ fn init_udev(
+                 );
+             }
+             Err(err) => {
+-                error!(?err, "Error while handling udev event.")
++                error!(?err, "Error while handling udev event.");
++                // Seda : juste après un branchement, la carte n'est parfois pas encore prête.
++                if let UdevEvent::Changed { device_id } = event {
++                    reessayer(&state.common.event_loop_handle.clone(), device_id);
++                }
+             }
+         }
+     });
+@@ -492,17 +502,7 @@ impl State {
+             }
+ 
+             // update outputs
+-            if let Err(err) = state.refresh_output_config() {
+-                warn!("Unable to load output config: {}", err);
+-                if !added.is_empty() {
+-                    for output in added {
+-                        output.config_mut().enabled = OutputState::Disabled;
+-                    }
+-                    if let Err(err) = state.refresh_output_config() {
+-                        error!("Unrecoverable config error: {}", err);
+-                    }
+-                }
+-            }
++            state.appliquer_ou_eteindre(added);
+ 
+             OutputPowerState::refresh(state);
+             state.common.refresh();
+@@ -699,20 +699,87 @@ impl State {
+             }
+         }
+ 
++        self.appliquer_ou_eteindre(added_outputs);
++    }
++
++    /// Seda : applique les réglages d'écran. Si la carte ou le câble ne suit pas, les écrans
++    /// `nouveaux` redescendent d'une fréquence à la fois.
++    fn appliquer_ecrans(&mut self, nouveaux: &[Output]) -> Result<()> {
++        let mut resultat = self.refresh_output_config();
++        while let Err(err) = &resultat {
++            warn!("Unable to apply output config: {:?}", err);
++            if !ralentir(nouveaux) {
++                break;
++            }
++            resultat = self.refresh_output_config();
++        }
++        resultat
++    }
++
++    /// Seda : comme `appliquer_ecrans`. Si rien ne marche, éteint les nouveaux écrans pour
++    /// que les autres continuent.
++    pub fn appliquer_ou_eteindre(&mut self, nouveaux: Vec<Output>) {
++        if self.appliquer_ecrans(&nouveaux).is_ok() || nouveaux.is_empty() {
++            return;
++        }
++        for output in &nouveaux {
++            output.config_mut().enabled = OutputState::Disabled;
++        }
+         if let Err(err) = self.refresh_output_config() {
+-            warn!("Unable to load output config: {}", err);
+-            if !added_outputs.is_empty() {
+-                for output in added_outputs {
+-                    output.config_mut().enabled = OutputState::Disabled;
+-                }
+-                if let Err(err) = self.refresh_output_config() {
+-                    error!("Unrecoverable config error: {}", err);
++            error!("Unrecoverable config error: {}", err);
++        }
++        let outputs = self
++            .common
++            .output_configuration_state
++            .outputs()
++            .collect::<Vec<_>>();
++        self.common.config.oublier_ecrans(outputs.into_iter());
++    }
++}
++
++/// Relit les écrans d'une carte après un échec : trois essais de plus en plus espacés.
++fn reessayer(evlh: &LoopHandle<'static, State>, device_id: u64) {
++    let mut attente = Duration::from_millis(300);
++    let minuteur = Timer::from_duration(attente);
++    let res = evlh.insert_source(minuteur, move |_, _, state| {
++        match state.device_changed(device_id) {
++            Ok(added) => state.refresh_devices(false, added),
++            Err(err) => {
++                warn!(?err, "Still unable to update drm device");
++                attente *= 2;
++                if attente < Duration::from_secs(2) {
++                    return TimeoutAction::ToDuration(attente);
+                 }
+             }
+         }
++        TimeoutAction::Drop
++    });
++    if let Err(err) = res {
++        warn!("Failed to schedule drm device update: {}", err.error);
+     }
+ }
+ 
++/// Baisse d'un cran la fréquence des écrans qui le peuvent. `false` : plus rien à baisser.
++fn ralentir(outputs: &[Output]) -> bool {
++    let mut change = false;
++    for output in outputs {
++        let modes = output
++            .modes()
++            .into_iter()
++            .map(|m| ((m.size.w, m.size.h), m.refresh.max(0) as u32));
++        let mut config = output.config_mut();
++        let Some(actuelle) = config.mode.1 else {
++            continue;
++        };
++        if let Some(moins) = seda_ecrans::frequence_du_dessous(modes, config.mode.0, actuelle) {
++            warn!(output = output.name(), actuelle, moins, "Mode refused, slowing down");
++            config.mode.1 = Some(moins);
++            change = true;
++        }
++    }
++    change
++}
++
+ impl KmsState {
+     pub fn switch_vt(&mut self, num: i32) -> Result<(), anyhow::Error> {
+         self.session.change_vt(num).map_err(Into::into)
+@@ -1095,11 +1162,18 @@ impl KmsGuard<'_> {
+ 
+         for device in self.drm_devices.values_mut() {
+             let now = clock.now();
++            // Seda : un écran qui en duplique un autre, ou qui vient d'arrêter, n'est pas encore
++            // dans le bureau. Le dessiner échouerait et bloquerait tout le changement : la
++            // bibliothèque le laisse noir pendant le réglage.
++            let dans_le_bureau = {
++                let shell = shell.read();
++                shell.outputs().cloned().collect::<Vec<_>>()
++            };
+             let output_map = device
+                 .inner
+                 .surfaces
+                 .iter()
+-                .filter(|(_, s)| s.is_active())
++                .filter(|(_, s)| s.is_active() && dans_le_bureau.contains(&s.output))
+                 .map(|(crtc, surface)| (*crtc, surface.output.clone()))
+                 .collect::<HashMap<_, _>>();
+ 
+diff --git a/src/backend/kms/seda_ecrans.rs b/src/backend/kms/seda_ecrans.rs
+new file mode 100644
+index 0000000..633530d
+--- /dev/null
++++ b/src/backend/kms/seda_ecrans.rs
+@@ -0,0 +1,164 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Seda OS : règles appliquées à un écran que l'on branche pour la première fois.
++//!
++//! Beaucoup d'écrans rapides annoncent 60 Hz comme mode conseillé, pour rester
++//! lisibles partout. On garde la définition conseillée, mais à sa meilleure fréquence.
++//! Si la carte ou le câble ne suit pas, on redescend d'un cran au lieu de laisser
++//! l'écran noir.
++
++use cosmic_comp_config::output::comp::OutputState;
++
++/// Écart en dessous duquel deux fréquences sont la même (59,94 et 60 Hz), en mHz.
++const MEME_FREQUENCE: u32 = 500;
++
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct ModeVu {
++    pub taille: (u16, u16),
++    /// Fréquence en mHz
++    pub frequence: u32,
++    pub entrelace: bool,
++}
++
++/// Place du mode à utiliser. `conseille` est la place de celui que l'écran recommande.
++///
++/// La dalle d'un portable garde le sien : son constructeur l'a réglé pour la batterie.
++pub fn mode_ideal(modes: &[ModeVu], conseille: usize, interne: bool) -> usize {
++    let Some(base) = modes.get(conseille).filter(|_| !interne) else {
++        return conseille;
++    };
++    let mut choisi = (conseille, base.frequence);
++    for (i, m) in modes.iter().enumerate() {
++        if m.taille == base.taille
++            && !m.entrelace
++            && m.frequence > choisi.1.saturating_add(MEME_FREQUENCE)
++        {
++            choisi = (i, m.frequence);
++        }
++    }
++    choisi.0
++}
++
++/// Fréquence à essayer quand `actuelle` est refusée, à la même définition.
++pub fn frequence_du_dessous(
++    modes: impl Iterator<Item = ((i32, i32), u32)>,
++    taille: (i32, i32),
++    actuelle: u32,
++) -> Option<u32> {
++    modes
++        .filter(|(t, f)| *t == taille && f.saturating_add(MEME_FREQUENCE) < actuelle)
++        .map(|(_, f)| f)
++        .max()
++}
++
++/// L'écran annonce-t-il d'autres modes qu'avant ? Une liste vide ne compte pas : la prise
++/// est en train d'être lue.
++pub fn modes_differents(avant: &[ModeVu], maintenant: &[ModeVu]) -> bool {
++    !maintenant.is_empty()
++        && (avant.iter().any(|m| !maintenant.contains(m))
++            || maintenant.iter().any(|m| !avant.contains(m)))
++}
++
++/// Un écran ne peut pas en dupliquer un autre qui vient d'être débranché : il resterait
++/// figé sur sa dernière image. Il redevient alors un écran normal.
++pub fn sans_fantome(etat: &mut OutputState, presents: &[String]) {
++    if let OutputState::Mirroring(source) = etat
++        && !presents.contains(source)
++    {
++        *etat = OutputState::Enabled;
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn m(l: u16, h: u16, hz: u32) -> ModeVu {
++        ModeVu {
++            taille: (l, h),
++            frequence: hz * 1000,
++            entrelace: false,
++        }
++    }
++
++    #[test]
++    fn un_ecran_rapide_qui_conseille_60_hz_tourne_a_sa_vraie_vitesse() {
++        let g6 = [
++            m(2560, 1440, 60),
++            m(2560, 1440, 120),
++            m(2560, 1440, 240),
++            m(2560, 1440, 144),
++            m(1920, 1080, 360),
++        ];
++        assert_eq!(mode_ideal(&g6, 0, false), 2);
++    }
++
++    #[test]
++    fn la_dalle_du_portable_garde_son_mode() {
++        let dalle = [m(2880, 1800, 60), m(2880, 1800, 120)];
++        assert_eq!(mode_ideal(&dalle, 0, true), 0);
++    }
++
++    #[test]
++    fn la_definition_conseillee_ne_change_jamais() {
++        let tele = [m(3840, 2160, 60), m(1920, 1080, 120), m(4096, 2160, 120)];
++        assert_eq!(mode_ideal(&tele, 0, false), 0);
++    }
++
++    #[test]
++    fn ni_entrelace_ni_frequence_jumelle() {
++        let mut modes = [m(1920, 1080, 60), m(1920, 1080, 120), m(1920, 1080, 60)];
++        modes[0].frequence = 59_940;
++        modes[1].entrelace = true;
++        assert_eq!(mode_ideal(&modes, 0, false), 0);
++    }
++
++    #[test]
++    fn liste_vide_ou_place_absurde_sans_plantage() {
++        assert_eq!(mode_ideal(&[], 0, false), 0);
++        assert_eq!(mode_ideal(&[m(800, 600, 60)], 9, false), 9);
++    }
++
++    #[test]
++    fn on_redescend_cran_par_cran_jusqu_au_dernier() {
++        let g6 = [
++            ((2560, 1440), 240_000),
++            ((2560, 1440), 143_998),
++            ((2560, 1440), 144_000),
++            ((2560, 1440), 59_951),
++            ((1920, 1080), 200_000),
++        ];
++        let suivante = |f| frequence_du_dessous(g6.into_iter(), (2560, 1440), f);
++        assert_eq!(suivante(240_000), Some(144_000));
++        assert_eq!(suivante(144_000), Some(59_951));
++        assert_eq!(suivante(59_951), None);
++    }
++
++    #[test]
++    fn un_autre_ecran_sur_la_meme_prise_est_reconnu() {
++        let bureau = [m(1920, 1080, 60), m(1280, 720, 60)];
++        let bureau_melange = [m(1280, 720, 60), m(1920, 1080, 60)];
++        let g6 = [m(2560, 1440, 60), m(2560, 1440, 240)];
++        let g6_cable_faible = [m(2560, 1440, 60)];
++        assert!(!modes_differents(&bureau, &bureau_melange));
++        assert!(modes_differents(&bureau, &g6));
++        assert!(modes_differents(&g6, &g6_cable_faible));
++        assert!(!modes_differents(&g6, &[]));
++    }
++
++    #[test]
++    fn plus_de_copie_d_un_ecran_parti() {
++        let ici = ["eDP-1".to_string()];
++        let mut etat = OutputState::Mirroring("HDMI-A-1".into());
++        sans_fantome(&mut etat, &ici);
++        assert_eq!(etat, OutputState::Enabled);
++
++        let mut garde = OutputState::Mirroring("eDP-1".into());
++        sans_fantome(&mut garde, &ici);
++        assert_eq!(garde, OutputState::Mirroring("eDP-1".into()));
++
++        let mut eteint = OutputState::Disabled;
++        sans_fantome(&mut eteint, &ici);
++        assert_eq!(eteint, OutputState::Disabled);
++    }
++}
+diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
+index cbc8938..889ca76 100644
+--- a/src/backend/kms/surface/mod.rs
++++ b/src/backend/kms/surface/mod.rs
+@@ -138,6 +138,8 @@ pub struct SurfaceThreadState {
+     frame_flags: FrameFlags,
+     compositor: Option<GbmDrmOutput>,
+ 
++    /// Seda : images ratées de suite
++    seda_echecs: u32,
+     state: QueueState,
+     timings: Timings,
+     frame_callback_seq: usize,
+@@ -538,6 +540,7 @@ fn surface_thread(
+         vrr_mode: AdaptiveSync::Disabled,
+ 
+         state: QueueState::Idle,
++        seda_echecs: 0,
+         timings: Timings::new(None, None, false, target_node),
+         frame_callback_seq: 0,
+         thread_sender,
+@@ -953,9 +956,19 @@ impl SurfaceThreadState {
+             .loop_handle
+             .insert_source(timer, move |_time, _, state| {
+                 if let Err(err) = state.redraw(estimated_presentation) {
+-                    let name = state.output.name();
+-                    warn!(?name, "Failed to submit rendering: {:?}", err);
++                    // Seda : une panne qui dure ne doit ni brûler le processeur, ni remplir le journal.
++                    // Ce fil ne sert que cet écran, l'attente ne gêne donc personne.
++                    state.seda_echecs = state.seda_echecs.saturating_add(1);
++                    if state.seda_echecs.is_power_of_two() {
++                        let name = state.output.name();
++                        warn!(?name, fois = state.seda_echecs, "Failed to submit rendering: {:?}", err);
++                    }
++                    if state.seda_echecs > 3 {
++                        std::thread::sleep(Duration::from_millis(50));
++                    }
+                     state.queue_redraw(true);
++                } else {
++                    state.seda_echecs = 0;
+                 }
+                 TimeoutAction::Drop
+             })
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 9ad6158..3475434 100644
+index 9ad6158..6ad61b2 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -5,6 +5,7 @@ use std::{
@@ -334,7 +902,15 @@ index 9ad6158..3475434 100644
                  let mut geometry = layer.geometry().as_global();
                  geometry.loc += location;
                  let geometry = geometry.to_local(output).as_logical();
-@@ -929,10 +1054,11 @@ where
+@@ -922,17 +1047,18 @@ where
+                         .to_physical_precise_round(scale),
+                     geometry.to_f64(),
+                     Scale::from(scale),
+-                    1.0,
++                    crate::shell::seda_oled::opacite(layer.namespace()),
+                     false,
+                     radii,
+                     padded.to_f64(),
                      blur_strength,
                      FRAME_TIME_FILTER,
                      &mut |elem| {
@@ -1212,10 +1788,18 @@ index 006f1d3..b156777 100644
          shortcuts::action::ResizeDirection,
          shortcuts::action::ResizeEdge,
 diff --git a/src/config/mod.rs b/src/config/mod.rs
-index 4d47576..efa28a4 100644
+index 4d47576..e47d2b6 100644
 --- a/src/config/mod.rs
 +++ b/src/config/mod.rs
-@@ -55,7 +55,7 @@ use cosmic_comp_config::{
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ 
+ use crate::{
++    backend::kms::seda_ecrans::sans_fantome,
+     input::InputBackendId,
+     shell::Shell,
+     state::{BackendData, State},
+@@ -55,7 +56,7 @@ use cosmic_comp_config::{
      output::comp::{
          OutputConfig, OutputInfo, OutputState, OutputsConfig, TransformDef, load_outputs,
      },
@@ -1224,7 +1808,7 @@ index 4d47576..efa28a4 100644
  };
  pub use key_bindings::{Action, PrivateAction};
  use types::WlXkbConfig;
-@@ -204,6 +204,8 @@ impl Config {
+@@ -204,6 +205,8 @@ impl Config {
              }
          }
  
@@ -1233,7 +1817,76 @@ index 4d47576..efa28a4 100644
          // Listen for updates to the toolkit config
          if let Ok(tk_config) = cosmic_config::Config::new("com.system76.CosmicTk", 1) {
              fn handle_new_toolkit_config(config: CosmicTk, state: &mut State) {
-@@ -938,6 +940,22 @@ fn config_changed(config: cosmic_config::Config, keys: Vec<String>, state: &mut
+@@ -428,6 +431,11 @@ impl Config {
+         clock: &Clock<Monotonic>,
+     ) -> anyhow::Result<()> {
+         let outputs = output_state.outputs().collect::<Vec<_>>();
++        // Seda : un écran débranché ne peut plus être dupliqué
++        let presents = outputs.iter().map(|o| o.name()).collect::<Vec<_>>();
++        for output in &outputs {
++            sans_fantome(&mut output.config_mut().enabled, &presents);
++        }
+         let mut infos = outputs
+             .iter()
+             .cloned()
+@@ -472,8 +480,17 @@ impl Config {
+                 .collect::<Vec<_>>();
+ 
+             let mut found_outputs = Vec::new();
+-            for (name, output_config) in infos.iter().map(|o| &o.connector).zip(configs) {
++            for (name, mut output_config) in infos.iter().map(|o| &o.connector).zip(configs) {
++                sans_fantome(&mut output_config.enabled, &presents);
+                 let output = outputs.iter().find(|o| &o.name() == name).unwrap().clone();
++                // Seda : l'écran n'offre plus la définition enregistrée (autre câble, autre prise)
++                let (l, h) = output_config.mode.0;
++                if !output.modes().iter().any(|m| (m.size.w, m.size.h) == (l, h)) {
++                    warn!(output = output.name(), l, h, "Saved mode is gone, using the best one");
++                    let actuel = output.config();
++                    output_config.mode = actuel.mode;
++                    output_config.scale = actuel.scale;
++                }
+                 let enabled = output_config.enabled.clone();
+                 *output
+                     .user_data()
+@@ -552,16 +569,17 @@ impl Config {
+             let mut w = 0;
+             if !outputs.iter().any(|o| o.config().xwayland_primary) {
+                 // if we don't have a primary output for xwayland from a previous config, pick one
+-                if let Some(primary) = outputs.iter().find(|o| o.mirroring().is_none()) {
++                if let Some(primary) = outputs.iter().find(|o| !duplique(o)) {
+                     primary.config_mut().xwayland_primary = true;
+                 }
+             }
+             // sort by connector name for a deterministic layout independent of hotplug order
+             let mut sorted_outputs = outputs
+                 .iter()
+-                .filter(|o| o.mirroring().is_none())
++                .filter(|o| !duplique(o))
+                 .collect::<Vec<_>>();
+-            sorted_outputs.sort_by_key(|o| o.name());
++            // Seda : l'écran du portable d'abord, il ne bouge plus quand on en branche un autre
++            sorted_outputs.sort_by_key(|o| (!o.is_internal(), o.name()));
+             for output in sorted_outputs {
+                 {
+                     let mut config = output.config_mut();
+@@ -605,6 +623,16 @@ impl Config {
+         Ok(())
+     }
+ 
++    /// Seda : oublie les réglages de cette combinaison d'écrans. Un écran éteint parce que
++    /// rien n'a marché aura ainsi une nouvelle chance au prochain branchement.
++    pub fn oublier_ecrans(&mut self, outputs: impl Iterator<Item = Output>) {
++        let mut infos = outputs
++            .map(|o| CompOutputInfo::from(o).0)
++            .collect::<Vec<_>>();
++        infos.sort();
++        self.dynamic_conf.outputs_mut().config.remove(&infos);
++    }
++
+     pub fn write_outputs(
+         &mut self,
+         outputs: impl Iterator<Item = impl std::borrow::Borrow<Output>>,
+@@ -938,6 +966,25 @@ fn config_changed(config: cosmic_config::Config, keys: Vec<String>, state: &mut
                      state.common.update_config();
                  }
              }
@@ -1249,6 +1902,9 @@ index 4d47576..efa28a4 100644
 +            "seda_toile" => {
 +                state.common.config.cosmic_conf.seda_toile = get_config::<bool>(&config, "seda_toile");
 +            }
++            "seda_oled" => {
++                state.common.config.cosmic_conf.seda_oled = config.get("seda_oled").unwrap_or(true);
++            }
 +            "seda_super" => {
 +                state.common.config.cosmic_conf.seda_super =
 +                    get_config::<ActionSuper>(&config, "seda_super");
@@ -1256,8 +1912,61 @@ index 4d47576..efa28a4 100644
              "descale_xwayland" => {
                  let new = get_config::<XwaylandDescaling>(&config, "descale_xwayland");
                  if new != state.common.config.cosmic_conf.descale_xwayland {
+@@ -1052,6 +1099,11 @@ fn config_changed(config: cosmic_config::Config, keys: Vec<String>, state: &mut
+ #[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
+ pub struct CompOutputInfo(OutputInfo);
+ 
++/// Seda : cet écran est-il réglé pour en montrer un autre ?
++fn duplique(output: &Output) -> bool {
++    matches!(output.config().enabled, OutputState::Mirroring(_))
++}
++
+ impl From<Output> for CompOutputInfo {
+     fn from(o: Output) -> CompOutputInfo {
+         let physical = o.physical_properties();
+diff --git a/src/dbus/mod.rs b/src/dbus/mod.rs
+index 89204d0..2a466b4 100644
+--- a/src/dbus/mod.rs
++++ b/src/dbus/mod.rs
+@@ -1,17 +1,14 @@
+ use crate::{
+     state::{BackendData, Common, State},
+-    utils::prelude::OutputExt,
+ };
+ use anyhow::{Context, Result};
+ use calloop::{InsertError, LoopHandle, stream::StreamSource};
+-use cosmic_comp_config::output::comp::OutputState;
+ use std::{
+     cell::{RefCell, RefMut},
+     collections::HashMap,
+     rc::Rc,
+     sync::{Arc, Mutex},
+ };
+-use tracing::{error, warn};
+ 
+ pub mod a11y_keyboard_monitor;
+ use a11y_keyboard_monitor::A11yKeyboardMonitorState;
+@@ -145,17 +142,7 @@ async fn power_hot_plug_task(
+                             }
+                         }
+                     }
+-                    if let Err(err) = state.refresh_output_config() {
+-                        warn!("Unable to load output config: {}", err);
+-                        if !added.is_empty() {
+-                            for output in added {
+-                                output.config_mut().enabled = OutputState::Disabled;
+-                            }
+-                            if let Err(err) = state.refresh_output_config() {
+-                                error!("Unrecoverable config error: {}", err);
+-                            }
+-                        }
+-                    }
++                    state.appliquer_ou_eteindre(added);
+                 })
+                 .map_err(|InsertError { error, .. }| error)
+                 .with_context(|| "Failed to add channel to event_loop")?;
 diff --git a/src/input/actions.rs b/src/input/actions.rs
-index 6015ff8..41b2bb7 100644
+index 6015ff8..5deeb99 100644
 --- a/src/input/actions.rs
 +++ b/src/input/actions.rs
 @@ -8,13 +8,17 @@ use crate::{
@@ -1288,7 +1997,7 @@ index 6015ff8..41b2bb7 100644
              Action::Private(PrivateAction::Resizing(direction, edge, state)) => {
                  if state == shortcuts::State::Pressed {
                      self.common
-@@ -1042,6 +1048,27 @@ impl State {
+@@ -1042,11 +1048,48 @@ impl State {
  
              // Gets the configured command for a given system action.
              Action::System(system) => {
@@ -1316,8 +2025,29 @@ index 6015ff8..41b2bb7 100644
                  if let Some(command) = self.common.config.system_actions.get(&system) {
                      self.spawn_command(command.clone());
                  }
+             }
+ 
++            // Seda : la grille au clavier. Ce n'est pas un programme.
++            Action::Spawn(command)
++                if matches!(command.as_str(), "seda-grille" | "seda-grille arriere") =>
++            {
++                if let Some(KeyboardFocusTarget::Element(window)) =
++                    seat.get_keyboard().unwrap().current_focus()
++                {
++                    self.common.shell.write().seda_grille(
++                        &window,
++                        seat,
++                        command.ends_with("arriere"),
++                        &self.common.event_loop_handle,
++                    );
++                }
++            }
++
+             Action::Spawn(command) => self.spawn_command(command),
+ 
+             x @ Action::ZoomIn | x @ Action::ZoomOut => {
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index 496fa07..a3eb140 100644
+index 496fa07..d9d88cd 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
 @@ -17,6 +17,7 @@ use crate::{
@@ -1336,7 +2066,15 @@ index 496fa07..a3eb140 100644
  pub mod tablet_emu;
  
  /// Identifies the input backend instance an event came from, used to disambiguate device ids
-@@ -846,6 +848,7 @@ impl State {
+@@ -232,6 +234,7 @@ impl State {
+             InputEvent::DeviceRemoved { .. } | InputEvent::Special(_)
+         ) {
+             crate::wayland::handlers::output_power::set_all_surfaces_dpms_on(self);
++            self.seda_geste();
+         }
+ 
+         use smithay::backend::input::Event;
+@@ -846,6 +849,7 @@ impl State {
              InputEvent::PointerButton { event, .. } => {
                  use smithay::backend::input::{ButtonState, PointerButtonEvent as _};
  
@@ -1344,7 +2082,7 @@ index 496fa07..a3eb140 100644
                  let Some(seat) = self
                      .common
                      .shell
-@@ -1512,6 +1515,21 @@ impl State {
+@@ -1512,6 +1516,21 @@ impl State {
                              transform_output_mapped_position(&output, &event, shell.zoom_state());
                          (output, position)
                      };
@@ -1366,7 +2104,7 @@ index 496fa07..a3eb140 100644
                      let under = State::surface_under(position, &output, &shell)
                          .map(|(target, pos)| (target, pos.as_logical()));
                      let focus_target = State::element_under(position, &output, &shell, &seat);
-@@ -2381,6 +2399,7 @@ impl State {
+@@ -2381,6 +2400,7 @@ impl State {
          let is_grabbed = keyboard_grabbed || pointer_grabbed;
  
          let current_focus = keyboard.current_focus();
@@ -1374,7 +2112,7 @@ index 496fa07..a3eb140 100644
          //this should fall back to active output since there may not be a focused output
          let focused_output = seat.focused_or_active_output();
  
-@@ -2396,6 +2415,30 @@ impl State {
+@@ -2396,6 +2416,30 @@ impl State {
              a11y_keyboard_monitor.key_event(modifiers, &handle, key_state);
          }
  
@@ -1405,7 +2143,7 @@ index 496fa07..a3eb140 100644
          // Leave move overview mode, if any modifier was released
          if let Some(Trigger::KeyboardMove(action_modifiers)) =
              shell.overview_mode().0.active_trigger()
-@@ -2534,6 +2577,11 @@ impl State {
+@@ -2534,6 +2578,11 @@ impl State {
              }
          }
  
@@ -1417,7 +2155,7 @@ index 496fa07..a3eb140 100644
          std::mem::drop(shell);
  
          // cancel grabs
-@@ -2642,6 +2690,43 @@ impl State {
+@@ -2642,6 +2691,43 @@ impl State {
              return FilterResult::Intercept(None);
          }
  
@@ -1727,8 +2465,20 @@ index 0000000..4e597f1
 +        assert_eq!(commande(Geste::Fil(3)).as_deref(), Some("seda-volets fil 3"));
 +    }
 +}
+diff --git a/src/lib.rs b/src/lib.rs
+index f88cf75..4685252 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -189,6 +189,7 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+     state.common.dbus_state.set_ei_sender(ei_sender);
+ 
+     // init backend
++    shell::seda_oled::surveiller(&event_loop.handle());
+     backend::init_backend_auto(&display, &mut event_loop, &mut state)?;
+ 
+     if let Err(err) = theme::watch_theme(event_loop.handle()) {
 diff --git a/src/shell/focus/mod.rs b/src/shell/focus/mod.rs
-index 1276887..94535ec 100644
+index 1276887..542e0f0 100644
 --- a/src/shell/focus/mod.rs
 +++ b/src/shell/focus/mod.rs
 @@ -30,7 +30,7 @@ use std::{borrow::Cow, hash::Hash, mem, sync::Mutex};
@@ -1752,6 +2502,18 @@ index 1276887..94535ec 100644
          // update FocusStack and notify layouts about new focus (if any window)
          let workspace = target
              .wl_surface()
+@@ -643,6 +648,11 @@ impl Common {
+             if let Some(target) = last_known_focus {
+                 if target.alive() {
+                     if focus_target_is_valid(&mut shell, seat, &output, target) {
++                        // Seda : l'écran du clavier, inconnu quand la fenêtre s'ouvrait à
++                        // peine ou quand son écran a été débranché, se retrouve ici.
++                        if seat.focused_output().is_none() {
++                            seat.set_focused_output(shell.get_output_for_focus(seat).as_ref());
++                        }
+                         continue; // Focus is valid
+                     } else {
+                         trace!("Wrong Window, focus fixup");
 diff --git a/src/shell/focus/order.rs b/src/shell/focus/order.rs
 index 937fa31..a3e2887 100644
 --- a/src/shell/focus/order.rs
@@ -1868,11 +2630,14 @@ index 937fa31..a3e2887 100644
      layers
          .into_iter()
 diff --git a/src/shell/grabs/mod.rs b/src/shell/grabs/mod.rs
-index f7308c3..2761eb5 100644
+index f7308c3..4f43198 100644
 --- a/src/shell/grabs/mod.rs
 +++ b/src/shell/grabs/mod.rs
-@@ -120,6 +120,8 @@ pub use self::menu::*;
+@@ -118,8 +118,11 @@ pub enum ReleaseMode {
+ mod menu;
+ pub use self::menu::*;
  mod moving;
++pub mod seda_grille;
  pub use self::moving::SeatMoveGrabState;
  mod delay;
 +mod seda_vue;
@@ -1880,6 +2645,602 @@ index f7308c3..2761eb5 100644
  
  bitflags::bitflags! {
      #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+diff --git a/src/shell/grabs/moving.rs b/src/shell/grabs/moving.rs
+index d8b2dde..d4d1078 100644
+--- a/src/shell/grabs/moving.rs
++++ b/src/shell/grabs/moving.rs
+@@ -62,7 +62,8 @@ use std::{
+     time::Instant,
+ };
+ 
+-use super::{GrabStartData, ReleaseMode};
++use super::{GrabStartData, ReleaseMode, seda_grille::Grille};
++use crate::shell::layout::floating::Case;
+ 
+ pub type SeatMoveGrabState = Mutex<Option<MoveGrabState>>;
+ 
+@@ -75,6 +76,8 @@ pub struct MoveGrabState {
+     start: Instant,
+     previous: ManagedLayer,
+     snapping_zone: Option<SnappingZone>,
++    /// Seda : dispositions proposées en haut de l'écran
++    pub seda_grille: Mutex<Option<Grille>>,
+     stacking_indicator: Option<(StackHover, Point<i32, Logical>)>,
+     location: Point<f64, Logical>,
+     cursor_output: Output,
+@@ -121,6 +124,17 @@ impl MoveGrabState {
+         }
+ 
+         let output_scale: Scale<f64> = output.current_scale().fractional_scale().into();
++        let mut grille = self.seda_grille.lock().unwrap();
++        let grille = grille.as_mut().filter(|_| &self.cursor_output == output);
++        // La fenêtre laisse deviner la place qu'elle va prendre
++        let alpha = match &grille {
++            Some(g) if g.case().is_some() => 0.55,
++            _ => alpha,
++        };
++        let grille = grille.map(|g| {
++            g.panneau(renderer, theme, output_scale.x, &mut |e| push(e.into()));
++            &*g
++        });
+         let scaling_offset =
+             self.window_offset - self.window_offset.to_f64().upscale(scale).to_i32_round();
+         let render_location = self.location.to_i32_round() - output.geometry().loc.as_logical()
+@@ -238,8 +252,11 @@ impl MoveGrabState {
+         if let Some(t) = &self.snapping_zone
+             && &self.cursor_output == output
+         {
+-            let base_color = theme.palette.neutral_9;
+-            let overlay_geometry = t.overlay_geometry(non_exclusive_geometry, gaps);
++            // Seda : dans la couleur du thème
++            let base_color = theme.accent_color();
++            let overlay_geometry = grille
++                .and_then(|g| g.apercu())
++                .unwrap_or_else(|| t.overlay_geometry(non_exclusive_geometry, gaps));
+ 
+             push(
+                 IndicatorShader::element(
+@@ -267,9 +284,9 @@ impl MoveGrabState {
+                 BackdropShader::element(
+                     renderer,
+                     Key::Window(Usage::SnappingIndicator, self.window.key()),
+-                    t.overlay_geometry(non_exclusive_geometry, gaps),
++                    overlay_geometry,
+                     theme.radius_s()[0], // TODO: Fix once shaders support 4 corner radii customization
+-                    0.4,
++                    0.26,
+                     [base_color.red, base_color.green, base_color.blue],
+                 )
+                 .into(),
+@@ -291,6 +308,8 @@ unsafe impl<T> Send for NotSend<T> {}
+ 
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub enum SnappingZone {
++    /// Seda : une case de la grille
++    Case(Case),
+     Maximize,
+     Top,
+     TopLeft,
+@@ -325,6 +344,8 @@ impl SnappingZone {
+         let top_4th = point.y < output_geometry.loc.y + (output_geometry.size.h / 4);
+         let bottom_4th = point.y > output_geometry.loc.y + (output_geometry.size.h * 3 / 4);
+         match self {
++            // La grille suit la souris elle-même
++            SnappingZone::Case(_) => false,
+             SnappingZone::Maximize => top_zone_32 && !left_6th && !right_6th,
+             SnappingZone::Top => top_zone_56 && !top_zone_32 && !left_6th && !right_6th,
+             SnappingZone::TopLeft => (top_zone_56 && left_6th) || (left_zone && top_4th),
+@@ -342,6 +363,9 @@ impl SnappingZone {
+         gaps: (i32, i32),
+     ) -> Rectangle<i32, Local> {
+         match self {
++            SnappingZone::Case(c) => {
++                TiledCorners::Case(*c).relative_geometry(non_exclusive_geometry, gaps)
++            }
+             SnappingZone::Maximize => non_exclusive_geometry.as_local(),
+             SnappingZone::Top => TiledCorners::Top.relative_geometry(non_exclusive_geometry, gaps),
+             SnappingZone::TopLeft => {
+@@ -506,6 +530,29 @@ impl MoveGrab {
+                     )
+                 })
+                 .cloned();
++
++                // Seda : la grille, sauf si les fenêtres se rangent déjà toutes seules
++                let zone = layer_map_for_output(&current_output).non_exclusive_zone();
++                let gaps = state.common.theme.cosmic().gaps;
++                let mut grille = grab_state.seda_grille.lock().unwrap();
++                Grille::suivre(
++                    &mut grille,
++                    zone,
++                    output_geometry.size,
++                    (gaps.0 as i32, gaps.1 as i32),
++                    location
++                        .as_global()
++                        .to_local(&current_output)
++                        .to_i32_floor(),
++                );
++                if let Some(g) = grille.as_ref() {
++                    grab_state.snapping_zone = match g.case() {
++                        Some(c) => Some(SnappingZone::Case(c)),
++                        None => grab_state
++                            .snapping_zone
++                            .take_if(|z| *z != SnappingZone::Top),
++                    };
++                }
+             }
+         }
+         drop(borrow);
+@@ -851,6 +898,7 @@ impl MoveGrab {
+             start: Instant::now(),
+             stacking_indicator: None,
+             snapping_zone: None,
++            seda_grille: Mutex::new(None),
+             previous: previous_layer,
+             location: start_data.location(),
+             cursor_output: cursor_output.clone(),
+@@ -989,9 +1037,14 @@ impl Drop for MoveGrab {
+                                     {
+                                         state.original_geometry = geo;
+                                     }
++                                } else if let SnappingZone::Case(case) = sz {
++                                    workspace.floating_layer.seda_poser(&window, case);
++                                    if let Some(geo) = pre_drag_geometry {
++                                        *window.last_geometry.lock().unwrap() = Some(geo);
++                                    }
+                                 } else {
+                                     let directions = match sz {
+-                                        SnappingZone::Maximize => vec![],
++                                        SnappingZone::Maximize | SnappingZone::Case(_) => vec![],
+                                         SnappingZone::Top => vec![Direction::Up],
+                                         SnappingZone::TopLeft => {
+                                             vec![Direction::Up, Direction::Left]
+diff --git a/src/shell/grabs/seda_grille.rs b/src/shell/grabs/seda_grille.rs
+new file mode 100644
+index 0000000..9b4ccfb
+--- /dev/null
++++ b/src/shell/grabs/seda_grille.rs
+@@ -0,0 +1,441 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Seda OS : la grille. En tirant une fenêtre vers le haut de l'écran, des dispositions
++//! apparaissent. On lâche la fenêtre sur une case, et elle y prend place.
++//!
++//! Tout est dessiné par la carte graphique avec des rectangles : aucune image à charger.
++
++use std::time::{Duration, Instant};
++
++use cosmic::theme::CosmicTheme;
++use smithay::{
++    backend::renderer::{element::Id, gles::element::PixelShaderElement},
++    utils::{Logical, Point, Rectangle, Size},
++};
++
++use crate::{
++    backend::render::{BackdropShader, IndicatorShader, element::AsGlowRenderer},
++    shell::layout::floating::{Case, TiledCorners},
++    utils::prelude::*,
++};
++
++const fn case(x: u8, y: u8, l: u8, h: u8) -> Case {
++    Case { x, y, l, h }
++}
++
++/// Dispositions proposées, en douzièmes d'écran.
++const MODELES: [&[Case]; 5] = [
++    &[case(0, 0, 6, 12), case(6, 0, 6, 12)],
++    &[case(0, 0, 8, 12), case(8, 0, 4, 12)],
++    &[case(0, 0, 4, 12), case(4, 0, 4, 12), case(8, 0, 4, 12)],
++    &[case(0, 0, 3, 12), case(3, 0, 6, 12), case(9, 0, 3, 12)],
++    &[
++        case(0, 0, 6, 6),
++        case(6, 0, 6, 6),
++        case(0, 6, 6, 6),
++        case(6, 6, 6, 6),
++    ],
++];
++/// Ordre suivi au clavier : du plus courant au plus rare.
++const AU_CLAVIER: [Case; 9] = [
++    case(0, 0, 6, 12),
++    case(6, 0, 6, 12),
++    case(0, 0, 8, 12),
++    case(4, 0, 8, 12),
++    case(3, 0, 6, 12),
++    case(0, 0, 4, 12),
++    case(4, 0, 4, 12),
++    case(8, 0, 4, 12),
++    case(2, 1, 8, 10),
++];
++
++const VIGNETTE: (f64, f64) = (138., 80.);
++const ENTRE: f64 = 14.;
++const MARGE: f64 = 14.;
++const SOUS_LA_BARRE: f64 = 10.;
++/// La souris doit toucher le haut pour ouvrir, puis peut s'éloigner un peu.
++const BORD: i32 = 26;
++const LAISSE: i32 = 70;
++const OUVERTURE: Duration = Duration::from_millis(170);
++const GLISSE: Duration = Duration::from_millis(130);
++
++/// Sur un écran en hauteur, les colonnes deviennent des lignes.
++fn selon_l_ecran(c: Case, debout: bool) -> Case {
++    if debout {
++        case(c.y, c.x, c.h, c.l)
++    } else {
++        c
++    }
++}
++
++/// Case qui suit `actuelle` au clavier. En arrière, celle d'avant.
++pub fn suivante(actuelle: Option<Case>, debout: bool, arriere: bool) -> Case {
++    let n = AU_CLAVIER.len();
++    let ici = actuelle.and_then(|a| {
++        AU_CLAVIER
++            .iter()
++            .position(|c| selon_l_ecran(*c, debout) == a)
++    });
++    let i = match (ici, arriere) {
++        (None, false) => 0,
++        (None, true) => n - 1,
++        (Some(i), false) => (i + 1) % n,
++        (Some(i), true) => (i + n - 1) % n,
++    };
++    selon_l_ecran(AU_CLAVIER[i], debout)
++}
++
++pub fn debout(zone: Rectangle<i32, Logical>) -> bool {
++    zone.size.h > zone.size.w
++}
++
++/// Place de chaque vignette, puis du panneau qui les porte.
++fn plan(zone: Rectangle<i32, Logical>) -> (Rectangle<f64, Local>, f64) {
++    let n = MODELES.len() as f64;
++    let largeur = n * VIGNETTE.0 + (n - 1.) * ENTRE + 2. * MARGE;
++    // Sur un petit écran, tout rétrécit ensemble.
++    let u = ((zone.size.w as f64 - 24.) / largeur).clamp(0.3, 1.);
++    let taille = Size::from((largeur * u, (VIGNETTE.1 + 2. * MARGE) * u));
++    let ou = Point::from((
++        zone.loc.x as f64 + (zone.size.w as f64 - taille.w) / 2.,
++        zone.loc.y as f64 + SOUS_LA_BARRE,
++    ));
++    (Rectangle::new(ou, taille), u)
++}
++
++fn vignette(panneau: Rectangle<f64, Local>, u: f64, i: usize) -> Rectangle<f64, Local> {
++    Rectangle::new(
++        Point::from((
++            panneau.loc.x + (MARGE + i as f64 * (VIGNETTE.0 + ENTRE)) * u,
++            panneau.loc.y + MARGE * u,
++        )),
++        Size::from((VIGNETTE.0 * u, VIGNETTE.1 * u)),
++    )
++}
++
++/// Dessin d'une case dans sa vignette, avec un petit jour entre les cases.
++fn petite(v: Rectangle<f64, Local>, c: Case, u: f64) -> Rectangle<i32, Local> {
++    let jour = 2. * u;
++    let part = |total: f64, n: u8| total * n as f64 / 12.;
++    Rectangle::new(
++        Point::from((
++            v.loc.x + part(v.size.w, c.x) + jour,
++            v.loc.y + part(v.size.h, c.y) + jour,
++        )),
++        Size::from((
++            part(v.size.w, c.l) - 2. * jour,
++            part(v.size.h, c.h) - 2. * jour,
++        )),
++    )
++    .to_i32_round()
++}
++
++fn melange(de: f64, a: f64, k: f64) -> f64 {
++    de + (a - de) * k
++}
++
++/// Départ vif, arrivée douce.
++fn douceur(depuis: Instant, duree: Duration) -> f64 {
++    let t = (depuis.elapsed().as_secs_f64() / duree.as_secs_f64()).min(1.);
++    1. - (1. - t).powi(3)
++}
++
++#[derive(Debug)]
++struct Apercu {
++    case: Case,
++    de: Rectangle<f64, Local>,
++    vers: Rectangle<f64, Local>,
++    depuis: Instant,
++}
++
++impl Apercu {
++    fn place(&self) -> Rectangle<f64, Local> {
++        let k = douceur(self.depuis, GLISSE);
++        Rectangle::new(
++            Point::from((
++                melange(self.de.loc.x, self.vers.loc.x, k),
++                melange(self.de.loc.y, self.vers.loc.y, k),
++            )),
++            Size::from((
++                melange(self.de.size.w, self.vers.size.w, k),
++                melange(self.de.size.h, self.vers.size.h, k),
++            )),
++        )
++    }
++}
++
++/// Grille ouverte pendant que l'on tire une fenêtre.
++#[derive(Debug)]
++pub struct Grille {
++    zone: Rectangle<i32, Logical>,
++    depuis: Instant,
++    /// Vignette et case sous la souris.
++    sur: Option<(usize, usize)>,
++    apercu: Option<Apercu>,
++    /// Une identité par rectangle : la carte graphique ne redessine que ceux qui changent.
++    ids: Vec<Id>,
++}
++
++/// Faut-il ouvrir la grille ? Les coins gardent leur rôle : un quart d'écran.
++fn au_bord(zone: Rectangle<i32, Logical>, ecran: Size<i32, Local>, p: Point<i32, Local>) -> bool {
++    p.y < zone.loc.y.min(48) + BORD && p.x >= ecran.w / 6 && p.x <= ecran.w * 5 / 6
++}
++
++impl Grille {
++    /// Suit la souris : ouvre, met à jour ou referme.
++    pub fn suivre(
++        grille: &mut Option<Grille>,
++        zone: Rectangle<i32, Logical>,
++        ecran: Size<i32, Local>,
++        gaps: (i32, i32),
++        p: Point<i32, Local>,
++    ) {
++        if grille.as_ref().is_some_and(|g| g.zone != zone) {
++            *grille = None;
++        }
++        let bord = au_bord(zone, ecran, p);
++        let Some(g) = grille else {
++            if bord {
++                *grille = Some(Grille {
++                    zone,
++                    depuis: Instant::now(),
++                    sur: None,
++                    apercu: None,
++                    ids: Vec::new(),
++                });
++            }
++            return;
++        };
++        let (panneau, u) = plan(zone);
++        let mut large = panneau.to_i32_round::<i32>();
++        large.loc -= Point::from((LAISSE, LAISSE));
++        large.size += Size::from((2 * LAISSE, 2 * LAISSE));
++        if !bord && !large.contains(p) {
++            *grille = None;
++            return;
++        }
++        let debout = debout(zone);
++        let sur = MODELES.iter().enumerate().find_map(|(i, cases)| {
++            let v = vignette(panneau, u, i);
++            let c = cases.iter().position(|c| {
++                let mut r = petite(v, selon_l_ecran(*c, debout), u);
++                // Pas de trou entre deux cases : l'aperçu ne clignote pas au passage.
++                r.loc -= Point::from((3, 3));
++                r.size += Size::from((6, 6));
++                r.contains(p)
++            });
++            c.map(|c| (i, c))
++        });
++        if sur != g.sur {
++            g.sur = sur;
++            g.apercu = sur.map(|(i, c)| {
++                let case = selon_l_ecran(MODELES[i][c], debout);
++                let vers = TiledCorners::Case(case).relative_geometry(zone, gaps).to_f64();
++                // La première fois, l'aperçu naît de la case elle-même.
++                let de = match &g.apercu {
++                    Some(a) => a.place(),
++                    None => petite(vignette(panneau, u, i), case, u).to_f64(),
++                };
++                Apercu {
++                    case,
++                    de,
++                    vers,
++                    depuis: Instant::now(),
++                }
++            });
++        }
++    }
++
++    pub fn case(&self) -> Option<Case> {
++        self.apercu.as_ref().map(|a| a.case)
++    }
++
++    pub fn animee(&self) -> bool {
++        self.depuis.elapsed() < OUVERTURE
++            || self
++                .apercu
++                .as_ref()
++                .is_some_and(|a| a.depuis.elapsed() < GLISSE)
++    }
++
++    /// Dessine le panneau. À poser au-dessus de la fenêtre que l'on tire.
++    pub fn panneau<R: AsGlowRenderer>(
++        &mut self,
++        renderer: &R,
++        theme: &CosmicTheme,
++        echelle: f64,
++        push: &mut dyn FnMut(PixelShaderElement),
++    ) {
++        let k = douceur(self.depuis, OUVERTURE);
++        let (mut panneau, u) = plan(self.zone);
++        panneau.loc.y -= (1. - k) * 18.;
++        let k = k as f32;
++        let accent = theme.accent_color();
++        let accent = [accent.red, accent.green, accent.blue];
++        let texte = theme.on_bg_color();
++        let texte = [texte.red, texte.green, texte.blue];
++        let fond = theme.bg_color();
++        let debout = debout(self.zone);
++
++        let mut n = 0;
++        let mut id = |ids: &mut Vec<Id>| {
++            if n == ids.len() {
++                ids.push(Id::new());
++            }
++            n += 1;
++            ids[n - 1].clone()
++        };
++        for (i, cases) in MODELES.iter().enumerate() {
++            let v = vignette(panneau, u, i);
++            for (j, c) in cases.iter().enumerate() {
++                let choisie = self.sur == Some((i, j));
++                let (couleur, alpha) = match (choisie, self.sur.is_some_and(|(s, _)| s == i)) {
++                    (true, _) => (accent, 1.),
++                    (_, true) => (texte, 0.34),
++                    _ => (texte, 0.2),
++                };
++                let r = petite(v, selon_l_ecran(*c, debout), u);
++                push(BackdropShader::element(
++                    renderer,
++                    id(&mut self.ids),
++                    r,
++                    (7. * u) as f32,
++                    alpha * k,
++                    couleur,
++                ));
++            }
++        }
++        let cadre = panneau.to_i32_round();
++        let rayon = 20. * u;
++        push(IndicatorShader::element(
++            renderer,
++            id(&mut self.ids),
++            cadre,
++            1,
++            [rayon as u8; 4],
++            0.45 * k,
++            echelle,
++            accent,
++        ));
++        push(BackdropShader::element(
++            renderer,
++            id(&mut self.ids),
++            cadre,
++            rayon as f32,
++            0.94 * k,
++            [fond.red, fond.green, fond.blue],
++        ));
++    }
++
++    /// Place que prendra la fenêtre. À poser sous elle.
++    pub fn apercu(&self) -> Option<Rectangle<i32, Local>> {
++        self.apercu.as_ref().map(|a| a.place().to_i32_round())
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn zone(x: i32, y: i32, l: i32, h: i32) -> Rectangle<i32, Logical> {
++        Rectangle::new((x, y).into(), (l, h).into())
++    }
++
++    #[test]
++    fn chaque_disposition_couvre_l_ecran_sans_chevauchement() {
++        for cases in MODELES {
++            let mut vu = [[0; 12]; 12];
++            for c in cases {
++                for y in c.y..c.y + c.h {
++                    for x in c.x..c.x + c.l {
++                        vu[y as usize][x as usize] += 1;
++                    }
++                }
++            }
++            assert!(vu.iter().flatten().all(|n| *n == 1), "{cases:?}");
++        }
++    }
++
++    #[test]
++    fn les_fenetres_ne_se_touchent_pas_et_restent_dans_l_ecran() {
++        let g6 = zone(0, 40, 2560, 1400);
++        for cases in MODELES {
++            let places: Vec<_> = cases
++                .iter()
++                .map(|c| TiledCorners::Case(*c).relative_geometry(g6, (0, 8)))
++                .collect();
++            for (i, a) in places.iter().enumerate() {
++                assert!(a.loc.x >= 8 && a.loc.y >= 48);
++                assert!(a.loc.x + a.size.w <= 2552 && a.loc.y + a.size.h <= 1432);
++                for b in &places[i + 1..] {
++                    assert!(!a.overlaps(*b));
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn les_moities_tombent_au_meme_endroit_que_celles_de_cosmic() {
++        for g in [(0, 8), (0, 0), (4, 13)] {
++            let z = zone(0, 32, 1920, 1168);
++            let ecart = |a: Rectangle<i32, Local>, b: Rectangle<i32, Local>| {
++                (a.loc.x - b.loc.x).abs().max((a.size.w - b.size.w).abs())
++            };
++            for (c, t) in [
++                (case(0, 0, 6, 12), TiledCorners::Left),
++                (case(6, 0, 6, 12), TiledCorners::Right),
++            ] {
++                let a = TiledCorners::Case(c).relative_geometry(z, g);
++                assert!(ecart(a, t.relative_geometry(z, g)) <= 1, "{a:?}");
++            }
++        }
++    }
++
++    #[test]
++    fn la_grille_s_ouvre_au_bord_choisit_et_se_referme() {
++        let z = zone(0, 40, 2560, 1400);
++        let ecran = Size::from((2560, 1440));
++        let mut g = None;
++        let mut aller = |g: &mut _, x: i32, y: i32| Grille::suivre(g, z, ecran, (0, 8), (x, y).into());
++        aller(&mut g, 1280, 400);
++        assert!(g.is_none());
++        aller(&mut g, 100, 5);
++        assert!(g.is_none(), "un coin reste un coin");
++        aller(&mut g, 1280, 5);
++        assert_eq!(g.as_ref().unwrap().case(), None);
++        let (p, u) = plan(z);
++        let v = petite(vignette(p, u, 1), MODELES[1][1], u);
++        aller(&mut g, v.loc.x + v.size.w / 2, v.loc.y + v.size.h / 2);
++        assert_eq!(g.as_ref().unwrap().case(), Some(case(8, 0, 4, 12)));
++        aller(&mut g, 1280, 700);
++        assert!(g.is_none());
++    }
++
++    #[test]
++    fn toutes_les_cases_s_atteignent_meme_sur_un_petit_ecran() {
++        for z in [zone(0, 0, 640, 480), zone(0, 30, 1080, 1890), zone(0, 40, 5120, 1400)] {
++            let (p, u) = plan(z);
++            for (i, cases) in MODELES.iter().enumerate() {
++                for c in *cases {
++                    let r = petite(vignette(p, u, i), selon_l_ecran(*c, debout(z)), u);
++                    assert!(r.size.w > 6 && r.size.h > 6, "{z:?} {r:?}");
++                    assert!(p.to_i32_round().contains_rect(r));
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn le_clavier_fait_le_tour_dans_les_deux_sens() {
++        for d in [false, true] {
++            let mut c = None;
++            for _ in 0..AU_CLAVIER.len() {
++                c = Some(suivante(c, d, false));
++            }
++            assert_eq!(suivante(c, d, false), suivante(None, d, false));
++            assert_eq!(suivante(Some(suivante(c, d, false)), d, true), c.unwrap());
++        }
++        // Une place inconnue recommence du début
++        assert_eq!(suivante(Some(case(1, 1, 1, 1)), false, false), AU_CLAVIER[0]);
++    }
++}
 diff --git a/src/shell/grabs/seda_vue.rs b/src/shell/grabs/seda_vue.rs
 new file mode 100644
 index 0000000..7240f30
@@ -2100,19 +3461,298 @@ index 0000000..7240f30
 +
 +    fn unset(&mut self, _data: &mut State) {}
 +}
+diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
+index da54445..8dfd9c1 100644
+--- a/src/shell/layout/floating/mod.rs
++++ b/src/shell/layout/floating/mod.rs
+@@ -33,7 +33,7 @@ use crate::{
+     shell::{
+         CosmicSurface, Direction, ManagedLayer, MoveResult, ResizeMode,
+         element::{
+-            CosmicMapped, CosmicMappedRenderElement, CosmicWindow, MaximizedState,
++            CosmicMapped, CosmicMappedKey, CosmicMappedRenderElement, CosmicWindow, MaximizedState,
+             resize_indicator::ResizeIndicator,
+             stack::{CosmicStackRenderElement, MoveResult as StackMoveResult, TAB_HEIGHT},
+             window::CosmicWindowRenderElement,
+@@ -50,6 +50,7 @@ use crate::{
+ };
+ 
+ mod grabs;
++mod seda_places;
+ pub use self::grabs::*;
+ 
+ pub const ANIMATION_DURATION: Duration = Duration::from_millis(200);
+@@ -61,6 +62,8 @@ const SHAKE_AMPLITUDE: f32 = 10.0;
+ pub struct FloatingLayout {
+     pub(crate) space: Space<CosmicMapped>,
+     last_output_size: Size<i32, Local>,
++    /// Seda : où étaient les fenêtres sur les écrans débranchés
++    seda_places: seda_places::Memoire<CosmicMappedKey>,
+     spawn_order: Vec<CosmicMapped>,
+     animations: HashMap<CosmicMapped, Animation>,
+     hovered_stack: Option<(CosmicMapped, Rectangle<i32, Local>)>,
+@@ -194,8 +197,40 @@ impl Animation {
+     }
+ }
+ 
++/// Seda : une case de la grille, en douzièmes d'écran
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
++pub struct Case {
++    pub x: u8,
++    pub y: u8,
++    pub l: u8,
++    pub h: u8,
++}
++
++impl Case {
++    /// Place à l'écran. Il reste `inner` pixels au bord comme entre deux fenêtres.
++    fn place(self, zone: Rectangle<i32, Logical>, inner: i32) -> Rectangle<i32, Local> {
++        let bord = |debut: i32, total: i32, n: u8| {
++            debut + inner + ((total - inner) as f64 * n as f64 / 12.).round() as i32
++        };
++        let (x, y) = (
++            bord(zone.loc.x, zone.size.w, self.x),
++            bord(zone.loc.y, zone.size.h, self.y),
++        );
++        Rectangle::new(
++            (x, y).into(),
++            (
++                (bord(zone.loc.x, zone.size.w, self.x + self.l) - inner - x).max(1),
++                (bord(zone.loc.y, zone.size.h, self.y + self.h) - inner - y).max(1),
++            )
++                .into(),
++        )
++    }
++}
++
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+ pub enum TiledCorners {
++    /// Seda : posée dans la grille
++    Case(Case),
+     Top,
+     TopRight,
+     Right,
+@@ -214,6 +249,7 @@ impl TiledCorners {
+     ) -> Rectangle<i32, Local> {
+         let (_, inner) = gaps;
+         let (loc, size) = match self {
++            TiledCorners::Case(c) => return c.place(output_geometry, inner),
+             TiledCorners::Bottom => (
+                 Point::from((
+                     output_geometry.loc.x + inner,
+@@ -309,6 +345,14 @@ impl FloatingLayout {
+ 
+     pub fn set_output(&mut self, output: &Output) {
+         let old_output = self.space.outputs().next().unwrap().clone();
++        let places = self
++            .space
++            .elements()
++            .filter(|w| w.alive() && !w.is_maximized(true))
++            .filter_map(|w| Some((w.key(), self.space.element_geometry(w)?.as_local())))
++            .collect();
++        self.seda_places
++            .noter(seda_places::Ecran::de(&old_output), places);
+         self.space.unmap_output(&old_output);
+         self.space.map_output(output, (0, 0));
+ 
+@@ -362,6 +406,25 @@ impl FloatingLayout {
+ 
+         self.last_output_size = output.geometry().size.as_local();
+         self.recalculate();
++        self.seda_remettre(output);
++    }
++
++    /// Seda : remet les fenêtres là où elles étaient la dernière fois sur cet écran
++    fn seda_remettre(&mut self, output: &Output) {
++        for (cle, geometry) in self.seda_places.reprendre(&seda_places::Ecran::de(output)) {
++            let Some(mapped) = self.space.elements().find(|w| **w == cle).cloned() else {
++                continue;
++            };
++            // Une fenêtre collée à un bord s'y est déjà remise
++            if mapped.is_maximized(true) || mapped.floating_tiled.lock().unwrap().is_some() {
++                continue;
++            }
++            mapped.set_geometry(geometry.to_global(output));
++            let is_activated = mapped.is_activated(false);
++            mapped.configure();
++            self.space
++                .map_element(mapped, geometry.loc.as_logical(), is_activated);
++        }
+     }
+ 
+     pub fn map(
+@@ -1744,6 +1807,36 @@ impl FloatingLayout {
+         mapped.configure();
+     }
+ 
++    /// Seda : pose une fenêtre dans une case, en douceur
++    pub fn seda_poser(&mut self, element: &CosmicMapped, case: Case) {
++        let Some(actuelle) = self.space.element_geometry(element).map(RectExt::as_local) else {
++            return;
++        };
++        let zone = {
++            let output = self.space.outputs().next().unwrap().clone();
++            layer_map_for_output(&output).non_exclusive_zone()
++        };
++        let mut tiled_state = element.floating_tiled.lock().unwrap();
++        let depart = match self.animations.remove(element) {
++            Some(a) => a.geometry(zone, actuelle, tiled_state.as_ref(), self.gaps()),
++            None => actuelle,
++        };
++        if tiled_state.is_none() {
++            *element.last_geometry.lock().unwrap() = Some(actuelle);
++        }
++        let place = case.place(zone, self.gaps().1);
++        *tiled_state = Some(TiledCorners::Case(case));
++        std::mem::drop(tiled_state);
++        element.set_tiled(true);
++        element.moved_since_mapped.store(true, Ordering::SeqCst);
++        self.map_internal(
++            element.clone(),
++            Some(place.loc),
++            Some(place.size.as_logical()),
++            Some(depart),
++        );
++    }
++
+     fn snapped_geometry(&self, corners: &TiledCorners) -> Rectangle<i32, Local> {
+         let output = self.space.outputs().next().unwrap().clone();
+         let layers = layer_map_for_output(&output);
+diff --git a/src/shell/layout/floating/seda_places.rs b/src/shell/layout/floating/seda_places.rs
+new file mode 100644
+index 0000000..fe6493e
+--- /dev/null
++++ b/src/shell/layout/floating/seda_places.rs
+@@ -0,0 +1,115 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Seda OS : place des fenêtres sur chaque écran.
++//!
++//! Quand un écran s'en va, ses fenêtres passent sur un autre, souvent plus petit : elles y
++//! sont déplacées et réduites. On note donc où elles étaient, pour les y remettre quand
++//! l'écran revient. Rien n'est écrit sur le disque.
++
++use cosmic_comp_config::EdidProduct;
++use smithay::{
++    output::Output,
++    utils::{Rectangle, Size},
++};
++
++use crate::utils::prelude::*;
++
++/// Écrans retenus par espace de travail. Au-delà, le plus ancien est oublié.
++const ECRANS: usize = 4;
++
++/// Un écran se reconnaît à sa carte d'identité, ou à sa prise s'il n'en a pas. Sa taille
++/// compte : sur une autre définition, les anciennes places n'ont plus de sens.
++#[derive(Debug, Clone, PartialEq)]
++pub struct Ecran {
++    identite: Result<EdidProduct, String>,
++    taille: Size<i32, Local>,
++}
++
++impl Ecran {
++    pub fn de(output: &Output) -> Self {
++        Self {
++            identite: output.edid().cloned().ok_or_else(|| output.name()),
++            taille: output.geometry().size.as_local(),
++        }
++    }
++}
++
++type Places<F> = Vec<(F, Rectangle<i32, Local>)>;
++
++#[derive(Debug)]
++pub struct Memoire<F>(Vec<(Ecran, Places<F>)>);
++
++impl<F> Default for Memoire<F> {
++    fn default() -> Self {
++        Self(Vec::new())
++    }
++}
++
++impl<F> Memoire<F> {
++    pub fn noter(&mut self, ecran: Ecran, places: Places<F>) {
++        self.0.retain(|(e, _)| *e != ecran);
++        if places.is_empty() {
++            return;
++        }
++        if self.0.len() == ECRANS {
++            self.0.remove(0);
++        }
++        self.0.push((ecran, places));
++    }
++
++    /// Rend les places notées sur cet écran, et les oublie.
++    pub fn reprendre(&mut self, ecran: &Ecran) -> Places<F> {
++        match self.0.iter().position(|(e, _)| e == ecran) {
++            Some(i) => self.0.remove(i).1,
++            None => Vec::new(),
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn ecran(nom: &str, l: i32) -> Ecran {
++        Ecran {
++            identite: Err(nom.into()),
++            taille: Size::from((l, 1000)),
++        }
++    }
++
++    fn place(x: i32) -> Rectangle<i32, Local> {
++        Rectangle::new((x, 0).into(), (100, 100).into())
++    }
++
++    #[test]
++    fn chaque_ecran_rend_ses_places_une_seule_fois() {
++        let mut m = Memoire::default();
++        m.noter(ecran("HDMI-A-1", 2560), vec![(1, place(1500))]);
++        m.noter(ecran("eDP-1", 1440), vec![(1, place(10))]);
++        assert_eq!(m.reprendre(&ecran("HDMI-A-1", 2560)), [(1, place(1500))]);
++        assert!(m.reprendre(&ecran("HDMI-A-1", 2560)).is_empty());
++        assert_eq!(m.reprendre(&ecran("eDP-1", 1440)), [(1, place(10))]);
++    }
++
++    #[test]
++    fn une_autre_definition_ne_rend_rien() {
++        let mut m = Memoire::default();
++        m.noter(ecran("HDMI-A-1", 2560), vec![(1, place(1500))]);
++        assert!(m.reprendre(&ecran("HDMI-A-1", 1920)).is_empty());
++    }
++
++    #[test]
++    fn la_derniere_note_gagne_et_la_memoire_reste_petite() {
++        let mut m = Memoire::default();
++        m.noter(ecran("A", 1), vec![(1, place(1))]);
++        m.noter(ecran("A", 1), vec![(1, place(2))]);
++        assert_eq!(m.reprendre(&ecran("A", 1)), [(1, place(2))]);
++        for i in 0..20 {
++            m.noter(ecran("A", i), vec![(1, place(i))]);
++        }
++        assert_eq!(m.0.len(), ECRANS);
++        // Un écran quitté sans aucune fenêtre efface ses anciennes places
++        m.noter(ecran("A", 19), Vec::new());
++        assert!(m.reprendre(&ecran("A", 19)).is_empty());
++    }
++}
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
-index be53df4..047e61f 100644
+index be53df4..b4cd3bc 100644
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
-@@ -102,6 +102,7 @@ pub mod focus;
+@@ -102,6 +102,8 @@ pub mod focus;
  pub mod grabs;
  pub mod layout;
  mod seats;
++pub mod seda_oled;
 +pub mod seda_vue;
  mod workspace;
  pub mod zoom;
  pub use self::element::{CosmicMapped, CosmicMappedRenderElement, CosmicSurface};
-@@ -310,6 +311,10 @@ pub struct Shell {
+@@ -310,6 +312,10 @@ pub struct Shell {
      )>,
      resize_indicator: Option<ResizeIndicator>,
      zoom_state: Option<ZoomState>,
@@ -2123,7 +3763,7 @@ index be53df4..047e61f 100644
      appearance_conf: AppearanceConfig,
      tiling_exceptions: TilingExceptions,
      pending_focus_overrides: Vec<PendingFocusOverride>,
-@@ -623,8 +628,8 @@ impl WorkspaceSet {
+@@ -623,8 +629,8 @@ impl WorkspaceSet {
          if let Some((_, start)) = self.previously_active {
              match start {
                  WorkspaceDelta::Shortcut(st) => {
@@ -2134,7 +3774,41 @@ index be53df4..047e61f 100644
                      {
                          self.previously_active = None;
                      }
-@@ -1755,6 +1760,8 @@ impl Shell {
+@@ -936,6 +942,15 @@ impl Workspaces {
+             workspace_state.move_workspace_to_group(set.group, workspace.handle);
+         }
+         set.workspaces.extend(moved_workspaces);
++        // Seda : l'écran revient sur l'espace qu'il montrait
++        if let Some(i) = set.workspaces.iter().position(|w| {
++            w.seda_affiche_sur
++                .as_ref()
++                .is_some_and(|o| workspace::output_matches(o, output, false))
++        }) {
++            set.active = i;
++            set.workspaces[i].seda_affiche_sur = None;
++        }
+         if set.workspaces.is_empty() {
+             set.add_empty_workspace(workspace_state);
+         }
+@@ -993,6 +1008,17 @@ impl Workspaces {
+                         workspace_state.remove_workspace_state(&workspace.handle, WState::Active);
+                         workspace_state.move_workspace_to_group(workspace_group, workspace.handle);
+ 
++                        // Seda : un seul espace à retrouver par écran
++                        for w in &mut new_set.workspaces {
++                            w.seda_affiche_sur.take_if(|o| {
++                                i == set.active && workspace::output_matches(o, output, false)
++                            });
++                        }
++                        if i == set.active {
++                            workspace.seda_affiche_sur =
++                                Some(workspace::output_match_for_output(output));
++                        }
++
+                         // update mapping
+                         workspace.set_output(&new_output, false);
+                         workspace.refresh();
+@@ -1755,6 +1781,8 @@ impl Shell {
              resize_indicator: None,
              appearance_conf: config.cosmic_conf.appearance_settings,
              zoom_state: None,
@@ -2143,11 +3817,48 @@ index be53df4..047e61f 100644
              tiling_exceptions,
              pending_focus_overrides: Vec::new(),
  
-@@ -2449,9 +2456,11 @@ impl Shell {
+@@ -2449,9 +2477,48 @@ impl Shell {
                      .get::<crate::backend::render::cursor::CursorState>()
                      .is_some_and(|state| state.lock().unwrap().is_magnifying())
              })
 +            || self.vue.as_ref().is_some_and(seda_vue::Vue::animation_en_cours)
++            || self.seats.iter().any(|seat| {
++                seat.user_data()
++                    .get::<SeatMoveGrabState>()
++                    .is_some_and(|g| {
++                        g.lock().unwrap().as_ref().is_some_and(|g| {
++                            g.seda_grille.lock().unwrap().as_ref().is_some_and(|g| g.animee())
++                        })
++                    })
++            })
++    }
++
++    /// Seda : passe la fenêtre active à la case suivante de la grille
++    pub fn seda_grille(
++        &mut self,
++        window: &CosmicMapped,
++        seat: &Seat<State>,
++        arriere: bool,
++        evlh: &LoopHandle<'static, State>,
++    ) {
++        if window.is_maximized(true) {
++            self.maximize_toggle(window, seat, evlh, ModalBehavior::Block);
++        }
++        let Some(workspace) = self.space_for_mut(window) else {
++            return;
++        };
++        if !workspace.is_floating(&window.active_window()) {
++            return;
++        }
++        let debout = grabs::seda_grille::debout(
++            layer_map_for_output(&workspace.output).non_exclusive_zone(),
++        );
++        let ici = match *window.floating_tiled.lock().unwrap() {
++            Some(layout::floating::TiledCorners::Case(c)) => Some(c),
++            _ => None,
++        };
++        let case = grabs::seda_grille::suivante(ici, debout, arriere);
++        workspace.floating_layer.seda_poser(window, case);
      }
  
      pub fn update_animations(&mut self) -> HashMap<ClientId, Client> {
@@ -2155,6 +3866,179 @@ index be53df4..047e61f 100644
          let mut clients = HashMap::new();
          for set in self.workspaces.sets.values_mut() {
              set.sticky_layer.update_animation_state();
+diff --git a/src/shell/seda_oled.rs b/src/shell/seda_oled.rs
+new file mode 100644
+index 0000000..397ab2f
+--- /dev/null
++++ b/src/shell/seda_oled.rs
+@@ -0,0 +1,167 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Seda OS : protection des écrans OLED.
++//!
++//! La barre et le dock sont toujours au même endroit : à la longue, ils peuvent marquer un
++//! écran OLED. Après une minute sans toucher à rien, ils s'assombrissent. Ils reviennent
++//! au premier geste. L'Orbe se protège elle-même, en bougeant un peu (seda-volets).
++
++use std::{
++    sync::{
++        LazyLock,
++        atomic::{AtomicU32, Ordering},
++    },
++    time::{Duration, Instant},
++};
++
++use calloop::{
++    LoopHandle,
++    timer::{TimeoutAction, Timer},
++};
++
++use crate::state::State;
++
++/// Attente avant d'assombrir. Réglable pour les essais.
++static ATTENTE: LazyLock<Duration> = LazyLock::new(|| {
++    std::env::var("SEDA_ESSAI_OLED")
++        .ok()
++        .and_then(|v| v.parse().ok())
++        .map_or(Duration::from_secs(60), Duration::from_millis)
++});
++/// Ce qu'il reste de la barre au repos : on lit encore l'heure.
++const REPOS: f32 = 0.35;
++const EXTINCTION: Duration = Duration::from_millis(1500);
++const REVEIL: Duration = Duration::from_millis(180);
++const IMAGE: Duration = Duration::from_millis(16);
++
++/// Opacité lue par les fils qui dessinent, un par écran.
++static OPACITE: AtomicU32 = AtomicU32::new(1.0f32.to_bits());
++
++/// Opacité à donner à un calque, selon son nom.
++pub fn opacite(calque: &str) -> f32 {
++    if matches!(calque, "Panel" | "Dock") {
++        f32::from_bits(OPACITE.load(Ordering::Relaxed))
++    } else {
++        1.0
++    }
++}
++
++#[derive(Debug)]
++pub struct Oled {
++    dernier_geste: Instant,
++    /// Un minuteur dessine déjà le passage.
++    en_route: bool,
++}
++
++impl Default for Oled {
++    fn default() -> Self {
++        Self {
++            dernier_geste: Instant::now(),
++            en_route: false,
++        }
++    }
++}
++
++/// Opacité suivante, en partant de `avant`, après un temps `dt`.
++fn avancer(avant: f32, repos: bool, dt: Duration) -> f32 {
++    let etendue = 1.0 - REPOS;
++    if repos {
++        (avant - etendue * dt.as_secs_f32() / EXTINCTION.as_secs_f32()).max(REPOS)
++    } else {
++        (avant + etendue * dt.as_secs_f32() / REVEIL.as_secs_f32()).min(1.0)
++    }
++}
++
++impl State {
++    fn seda_au_repos(&self) -> bool {
++        self.common.config.cosmic_conf.seda_oled
++            && self.common.seda_oled.dernier_geste.elapsed() >= *ATTENTE
++    }
++
++    /// À appeler à chaque geste.
++    pub fn seda_geste(&mut self) {
++        self.common.seda_oled.dernier_geste = Instant::now();
++        if f32::from_bits(OPACITE.load(Ordering::Relaxed)) < 1.0 {
++            self.seda_passage();
++        }
++    }
++
++    /// Mène la barre vers l'opacité voulue, image par image.
++    fn seda_passage(&mut self) {
++        if self.common.seda_oled.en_route {
++            return;
++        }
++        self.common.seda_oled.en_route = true;
++        let mut avant = Instant::now();
++        let res = self.common.event_loop_handle.insert_source(
++            Timer::from_duration(IMAGE),
++            move |_, _, state| {
++                let repos = state.seda_au_repos();
++                let opacite = avancer(
++                    f32::from_bits(OPACITE.load(Ordering::Relaxed)),
++                    repos,
++                    avant.elapsed(),
++                );
++                avant = Instant::now();
++                OPACITE.store(opacite.to_bits(), Ordering::Relaxed);
++                let outputs = state.common.shell.read().outputs().cloned().collect::<Vec<_>>();
++                for output in &outputs {
++                    state.backend.schedule_render(output);
++                }
++                if opacite == if repos { REPOS } else { 1.0 } {
++                    state.common.seda_oled.en_route = false;
++                    TimeoutAction::Drop
++                } else {
++                    TimeoutAction::ToDuration(IMAGE)
++                }
++            },
++        );
++        if res.is_err() {
++            self.common.seda_oled.en_route = false;
++        }
++    }
++}
++
++/// Regarde de temps en temps si plus rien ne bouge. Ne coûte rien entre deux regards.
++pub fn surveiller(evlh: &LoopHandle<'static, State>) {
++    let res = evlh.insert_source(Timer::from_duration(*ATTENTE), |_, _, state| {
++        let opacite = f32::from_bits(OPACITE.load(Ordering::Relaxed));
++        let repos = state.seda_au_repos();
++        if (repos && opacite > REPOS) || (!repos && opacite < 1.0) {
++            state.seda_passage();
++        }
++        let reste = ATTENTE.saturating_sub(state.common.seda_oled.dernier_geste.elapsed());
++        TimeoutAction::ToDuration(reste.max(Duration::from_secs(5).min(*ATTENTE)))
++    });
++    if let Err(err) = res {
++        tracing::warn!("Failed to watch for idle panels: {}", err.error);
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn la_barre_s_assombrit_puis_revient_sans_deborder() {
++        let mut o = 1.0;
++        for _ in 0..500 {
++            let suivante = avancer(o, true, IMAGE);
++            assert!(suivante <= o && suivante >= REPOS);
++            o = suivante;
++        }
++        assert_eq!(o, REPOS);
++        assert_eq!(avancer(o, false, Duration::from_secs(9)), 1.0);
++        let debut = avancer(o, false, IMAGE);
++        assert!(debut > o && debut < 1.0);
++    }
++
++    #[test]
++    fn seuls_la_barre_et_le_dock_changent() {
++        OPACITE.store(0.5f32.to_bits(), Ordering::Relaxed);
++        assert_eq!(opacite("Panel"), 0.5);
++        assert_eq!(opacite("Dock"), 0.5);
++        assert_eq!(opacite("seda-volet"), 1.0);
++        OPACITE.store(1.0f32.to_bits(), Ordering::Relaxed);
++    }
++}
 diff --git a/src/shell/seda_vue.rs b/src/shell/seda_vue.rs
 new file mode 100644
 index 0000000..5baac64
@@ -3070,27 +4954,92 @@ index 0000000..5baac64
 +        }
 +    }
 +}
+diff --git a/src/shell/workspace.rs b/src/shell/workspace.rs
+index 5c03f3f..85c24d9 100644
+--- a/src/shell/workspace.rs
++++ b/src/shell/workspace.rs
+@@ -81,7 +81,7 @@ pub fn random_workspace_id() -> String {
+     format!("{:x}", id)
+ }
+ 
+-fn output_match_for_output(output: &Output) -> OutputMatch {
++pub(super) fn output_match_for_output(output: &Output) -> OutputMatch {
+     OutputMatch {
+         name: output.name(),
+         edid: output.edid().cloned(),
+@@ -90,7 +90,7 @@ fn output_match_for_output(output: &Output) -> OutputMatch {
+ 
+ // If `disambguate` is true, check that edid *and* connector name match.
+ // Otherwise, match only edid (if it exists)
+-fn output_matches(output_match: &OutputMatch, output: &Output, disambiguate: bool) -> bool {
++pub(super) fn output_matches(output_match: &OutputMatch, output: &Output, disambiguate: bool) -> bool {
+     if output_match.edid.as_ref() != output.edid() {
+         false
+     } else if disambiguate || output_match.edid.is_none() {
+@@ -116,6 +116,8 @@ pub struct Workspace {
+     pub focus_stack: FocusStacks,
+     pub image_copy: ImageCopySessions,
+     output_stack: VecDeque<OutputMatch>,
++    /// Seda : écran débranché sur lequel cet espace était affiché
++    pub(super) seda_affiche_sur: Option<OutputMatch>,
+     pub(super) backdrop_id: Id,
+     pub dirty: AtomicBool,
+ }
+@@ -410,6 +412,7 @@ impl Workspace {
+                 queue.push_back(output_match);
+                 queue
+             },
++            seda_affiche_sur: None,
+             backdrop_id: Id::new(),
+             dirty: AtomicBool::new(false),
+         }
+@@ -447,6 +450,7 @@ impl Workspace {
+                 }
+                 queue
+             },
++            seda_affiche_sur: None,
+             backdrop_id: Id::new(),
+             dirty: AtomicBool::new(false),
+         }
 diff --git a/src/state.rs b/src/state.rs
-index e88f00c..ee217d7 100644
+index e88f00c..90565dd 100644
 --- a/src/state.rs
 +++ b/src/state.rs
-@@ -234,6 +234,8 @@ smithay::delegate_dispatch2!(State);
+@@ -234,6 +234,10 @@ smithay::delegate_dispatch2!(State);
  #[derive(Debug)]
  pub struct Common {
      pub config: Config,
 +    /// Seda OS : suivi de Super maintenue
 +    pub seda_roue: crate::input::seda_toile::Roue,
++    /// Seda OS : protection des écrans OLED
++    pub seda_oled: crate::shell::seda_oled::Oled,
  
      pub socket: OsString,
      pub display_handle: DisplayHandle,
-@@ -778,6 +780,7 @@ impl State {
+@@ -778,6 +782,8 @@ impl State {
          State {
              common: Common {
                  config,
 +                seda_roue: Default::default(),
++                seda_oled: Default::default(),
                  socket,
                  display_handle: dh.clone(),
                  event_loop_handle: handle,
+diff --git a/src/utils/global.rs b/src/utils/global.rs
+index e309f68..4827a01 100644
+--- a/src/utils/global.rs
++++ b/src/utils/global.rs
+@@ -13,7 +13,9 @@ pub fn remove_global_with_timer<D: 'static>(
+     id: GlobalId,
+ ) {
+     dh.disable_global::<D>(id.clone());
+-    let source = Timer::from_duration(Duration::from_secs(5));
++    // Seda : 60 secondes au lieu de 5. Sur un PC chargé, Xwayland répondait trop tard à un
++    // écran déjà retiré, et sa coupure fermait Discord, Steam et les autres applis X11.
++    let source = Timer::from_duration(Duration::from_secs(60));
+     let dh = dh.clone();
+     let res = event_loop_handle.insert_source(source, move |_, _, _state| {
+         dh.remove_global::<D>(id.clone());
 diff --git a/src/wayland/handlers/virtual_keyboard.rs b/src/wayland/handlers/virtual_keyboard.rs
 index e00fe74..675c639 100644
 --- a/src/wayland/handlers/virtual_keyboard.rs

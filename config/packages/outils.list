@@ -51,6 +51,17 @@ tmux
 wl-clipboard
 xdg-utils
 libnotify-bin
+# Moteur de la sauvegarde, et de quoi ouvrir les anciennes versions comme un dossier.
+restic
+fuse3
+# Mêmes dimensions que les polices de Word : un document garde sa mise en page.
+fonts-crosextra-carlito
+fonts-crosextra-caladea
+fonts-liberation
+fonts-liberation-sans-narrow
+fonts-comic-neue
+fonts-dejavu-core
+fonts-dejavu-extra
 manpages-fr
 manpages-dev
 # Programmer

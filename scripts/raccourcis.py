@@ -16,12 +16,15 @@ SEDA = {
     ((S,), "e"): "System(HomeFolder)",
     ((S,), "c"): 'Spawn("cosmic-edit")',
     ((S, MAJ), "c"): 'Spawn("seda-volets controle")',
+    ((S,), "v"): 'Spawn("seda-volets copies")',
     ((S, MAJ), "i"): 'Spawn("cosmic-settings")',
     ((CTRL, MAJ), "Escape"): 'Spawn("cosmic-monitor")',
     # Fenêtres et écran
     ((S,), "n"): "Minimize",
     ((S, CTRL), "f"): "Fullscreen",
     ((S, MAJ), "g"): "ToggleSticky",
+    ((S, CTRL), "g"): 'Spawn("seda-grille")',
+    ((S, CTRL, MAJ), "g"): 'Spawn("seda-grille arriere")',
     ((S, MAJ), "s"): "System(Screenshot)",
     ((S,), "p"): "System(DisplayToggle)",
     # Son et musique

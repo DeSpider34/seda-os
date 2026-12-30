@@ -29,5 +29,6 @@ systemctl --global enable seda-gestes.service seda-accueil.service seda-volets.s
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
     systemctl restart seda-sentinelle.service || true
+    udevadm control --reload || true
 fi
 if command -v update-desktop-database >/dev/null; then update-desktop-database -q || true; fi

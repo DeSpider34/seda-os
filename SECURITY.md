@@ -2,7 +2,7 @@
 
 Aucun système n'est inviolable. Seda OS cherche à être difficile à attaquer et à limiter les dégâts.
 
-## En place dans la 0.5.2
+## En place dans la 0.6
 
 - **Démarrage** : shim et GRUB signés, Secure Boot peut rester activé.
 - **Réseau** : pare-feu actif, connexions entrantes refusées par défaut.
@@ -23,6 +23,8 @@ Aucun système n'est inviolable. Seda OS cherche à être difficile à attaquer 
 - **Dépôts** : clé vérifiée par son empreinte complète. System76 ne fournit que le bureau, Mozilla que Firefox.
 - **Gestes** : le service n'a accès qu'aux pavés tactiles, jamais aux claviers. Il ne passe jamais par un shell.
 - **Apparence Seda** : n'accepte que des valeurs connues, n'écrit que dans le dossier de réglages de la personne, ne lance aucun autre programme.
+- **Sauvegarde** : chiffrée sur le disque externe par [restic](https://restic.net), avec un code de près de 150 bits tiré au hasard. Ni les noms ni le contenu des fichiers n'y sont lisibles. Le code reste aussi sur le PC, lisible par toi seul, pour que les copies se fassent sans rien demander. Tout tourne sans privilèges, et le disque n'est jamais formaté.
+- **Sites en applis** : un profil Firefox séparé par site, lisible par toi seul. Seules les adresses web sont acceptées, et l'icône n'est gardée que si c'est une vraie image PNG.
 - **Presse-papiers** : l'historique reste en mémoire, jamais sur le disque. Une appli Flatpak ou une bulle ne peut pas le lire.
 - **Terminal** : un texte collé ne peut pas s'exécuter seul, un programme ne peut pas lire le presse-papiers, une commande précédée d'une espace n'est pas enregistrée.
 - **Compilation** : les programmes COSMIC modifiés sont figés à un commit exact et compilés sans privilèges, dans un système isolé.
@@ -39,7 +41,6 @@ Aucun système n'est inviolable. Seda OS cherche à être difficile à attaquer 
 - Nos versions de cosmic-comp, cosmic-files, cosmic-greeter et cosmic-panel ne suivent pas les correctifs de System76 : il faut les reprendre et publier un paquet Seda.
 - Une empreinte se copie plus facilement qu'un bon mot de passe ne se devine : ne l'active pas pour `sudo` si ton PC est exposé.
 - Une appli de la session non isolée peut lire les mouvements du pavé tactile.
-- `RUSTSEC-2026-0724` (déni de service dans zbus) touche encore l'accessibilité de la fenêtre Apparence, faute de version corrigée chez COSMIC. Détails dans `.cargo/audit.toml`.
 - **Presse-papiers** : l'historique ignore les copies que ton gestionnaire marque comme secrètes, et celles faites depuis la fenêtre d'un gestionnaire connu. Un mot de passe copié depuis un site ou une note y entre comme le reste : efface-le avec `Suppr`.
 - **Bulle** partage le noyau et la carte graphique avec le reste : elle arrête un piège ordinaire, pas une faille du noyau. Pour un vrai logiciel malveillant, prends une machine virtuelle. Quand sa fenêtre est devant, elle peut lire le presse-papiers : n'y laisse pas de mot de passe.
 - **Sentinelle** coupe les applis lancées depuis le bureau. Un programme lancé dans un terminal suit le terminal. Une appli coupée peut envoyer un tout premier message pendant les quelques millisecondes où elle démarre. Une appli non isolée pourrait demander à être rendue : c'est un outil pour reprendre la main, pas une prison.

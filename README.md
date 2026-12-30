@@ -14,7 +14,7 @@
 
 </div>
 
-> **Version 0.5.2, expérimentale.** Seda s'essaie sur clé USB, sans toucher au disque, puis s'installe. Sauvegarde tes fichiers avant.
+> **Version 0.6, expérimentale.** Seda s'essaie sur clé USB, sans toucher au disque, puis s'installe. Sauvegarde tes fichiers avant.
 
 ## Pourquoi Seda ?
 
@@ -97,7 +97,27 @@ Vues Galerie et Colonnes, terminal intégré (`F4`), aperçu rapide avec `Espace
 
 ![Aperçu rapide d'un PDF](docs/images/apercu.webp)
 
+### Sauvegarde : tes fichiers, à l'abri
+
+Branche un disque, choisis-le, c'est tout. La copie est chiffrée, se fait toute seule, et garde les anciennes versions : un document abîmé hier se rouvre tel qu'il était avant-hier.
+
+![La fenêtre Sauvegarde](docs/images/sauvegarde.webp)
+
+### La grille : chaque fenêtre à sa place
+
+Tire une fenêtre vers le haut de l'écran et lâche-la dans une case. Ou `Super` + `Ctrl` + `G`, sans quitter le clavier.
+
+![La grille de fenêtres](docs/images/grille.webp)
+
+### Sites en applis
+
+ChatGPT, Notion, l'intranet de ta fac : leur icône, leur fenêtre, et leur place dans l'Orbe.
+
+![La fenêtre Sites en applis](docs/images/sites.webp)
+
 ### Et aussi
+- Écrans externes réglés d'office à leur meilleure fréquence, et fenêtres qui retrouvent leur place
+- Protection des écrans OLED contre le marquage
 - Gestes à trois et quatre doigts sur le pavé tactile, tous modifiables
 - Terminal qui suggère la suite, écrit en vert une commande qui existe et en rouge une faute, et retient tes dossiers
 - Empreinte digitale au verrouillage et pour `sudo`, si ton PC a un lecteur
@@ -116,6 +136,7 @@ Vues Galerie et Colonnes, terminal intégré (`F4`), aperçu rapide avec `Espace
 | Un fichier piégé | L'aperçu des PDF et vidéos tourne enfermé, sans réseau ni accès au reste |
 | Une fausse mise à jour | Paquets Seda signés par une clé qui ne quitte jamais le PC de DeSpider |
 | Un démarrage modifié | Secure Boot peut rester activé |
+| Un disque qui lâche | Sauvegarde chiffrée avec anciennes versions, sur le disque de ton choix |
 | Une mise à jour ratée | Copie du système avant, retour en arrière au démarrage |
 
 ![Le menu de démarrage propose une version plus ancienne](docs/images/demarrage.webp)
@@ -165,7 +186,7 @@ Et honnêtement, où en est-on ?
 
 | Partie | Langage |
 |---|---|
-| Outils Seda : lanceur, Orbe, presse-papiers, centre de contrôle, sécurité, Bulle, Sentinelle, Labo, gestes, copies | Rust, sans un seul bloc `unsafe` |
+| Outils Seda : lanceur, Orbe, presse-papiers, centre de contrôle, sécurité, Bulle, Sentinelle, Labo, sauvegarde, sites, gestes, copies | Rust, sans un seul bloc `unsafe` |
 | Bureau COSMIC : fenêtres, barre, fichiers, terminal, réglages | Rust |
 | `sudo` et la plupart des commandes de base d'Ubuntu 26.04 | Rust |
 | Noyau Linux, pilotes, systemd, Firefox | C et C++ surtout |
@@ -189,8 +210,8 @@ Le guide pas à pas, avec chaque écran : **[docs/installation.md](docs/installa
 - [x] 0.5 : l'Orbe, lanceur, centre de contrôle, centre de sécurité, empreinte, aperçu rapide
 - [x] 0.5.1 : Bulle, Sentinelle, Labo, presse-papiers, outils de base
 - [x] 0.5.2 : Orbe et roue vraiment fluides
-- [ ] 0.6 : sauvegarde des fichiers
-- [ ] Ensuite : ISO signées, audit CIS
+- [x] 0.6 : sauvegarde chiffrée, grille de fenêtres, sites en applis, protection OLED, écrans externes
+- [ ] Ensuite : ISO signées, audit CIS, téléphone relié au PC
 
 Une idée, un bug ? Ouvre un ticket. Pour une faille, suis plutôt [SECURITY.md](SECURITY.md).
 

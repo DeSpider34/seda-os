@@ -5,7 +5,7 @@
 //! changé sont refaits : on y recopie le fond, puis on repose halo, fil, touche et icône.
 //! Un halo qui s'allume coûte donc la surface du halo, jamais celle de l'écran.
 
-use super::{
+use super::{glisser, 
     ANNEAU, BRANCHES, CENTRE, DEMI, Dessin, ROUE_DEDANS, ROUE_DEHORS, Teintes, alpha, angle, angle_branche, melange,
     polaire,
 };
@@ -57,6 +57,8 @@ pub struct Cle {
     pub sombre: bool,
     pub transparent: bool,
     pub lettres: [char; FILS],
+    /// Petit écart du centre, pour ne pas marquer un écran OLED. En pixels de bureau.
+    pub glisse: (i8, i8),
 }
 
 struct Fond {
@@ -99,7 +101,10 @@ impl Reserve {
         let fond = Arc::new(Fond::peindre(cle)?);
         let mut fonds = ouvrir(&self.fonds);
         // Le bureau et la roue, sur trois écrans. Un vieux thème n'occupe pas la mémoire.
-        fonds.retain(|f| f.cle.teintes == cle.teintes && f.cle != *cle);
+        fonds.retain(|f| {
+            let deplace = f.cle.dessin == cle.dessin && f.cle.glisse != cle.glisse;
+            f.cle.teintes == cle.teintes && f.cle != *cle && !deplace
+        });
         if fonds.len() >= 6 {
             fonds.remove(0);
         }
@@ -206,6 +211,7 @@ impl Cle {
         #[allow(clippy::cast_precision_loss)]
         let taille = Size::new(self.largeur as f32 / self.echelle, self.hauteur as f32 / self.echelle);
         let (u, c) = super::repere(taille);
+        let c = glisser(c, self.glisse);
         (u * self.echelle, Point::new(c.x * self.echelle, c.y * self.echelle))
     }
 }

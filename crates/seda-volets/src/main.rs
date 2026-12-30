@@ -95,8 +95,14 @@ fn main() -> ExitCode {
             }
         };
     }
+    // Sans passer par le programme resté ouvert : `seda site` s'en sert avant d'ouvrir.
+    if let [commande, appli] = arguments.as_slice()
+        && commande == "montrer"
+    {
+        return if fenetres::montrer(appli) { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     let Some(demande) = Demande::lire(&arguments.join(" ")) else {
-        eprintln!("Utilisation : seda-volets [lanceur|controle|copies|roue|fil 0-7]");
+        eprintln!("Utilisation : seda-volets [lanceur|controle|copies|roue|fil 0-7|montrer APPLI]");
         return ExitCode::from(2);
     };
     // Le jeton du bureau permet à l'appli ouverte de passer devant.

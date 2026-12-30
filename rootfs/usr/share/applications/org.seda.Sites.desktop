@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sites en applis
+GenericName=Applis web
+Comment=Transforme un site en appli, avec son icône et sa fenêtre
+Exec=seda-apparence sites
+Icon=org.seda.Sites
+Terminal=false
+Categories=COSMIC;Network;
+Keywords=site;web;pwa;webapp;notion;chatgpt;gmail;raccourci;Seda;
+StartupNotify=true

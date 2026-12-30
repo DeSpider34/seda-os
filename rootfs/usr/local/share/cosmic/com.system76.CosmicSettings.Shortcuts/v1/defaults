@@ -127,6 +127,8 @@
     (modifiers: [Super], key: "n"): Minimize,
     (modifiers: [Super, Ctrl], key: "f"): Fullscreen,
     (modifiers: [Super, Shift], key: "g"): ToggleSticky,
+    (modifiers: [Super, Ctrl], key: "g"): Spawn("seda-grille"),
+    (modifiers: [Super, Ctrl, Shift], key: "g"): Spawn("seda-grille arriere"),
     (modifiers: [Super, Shift], key: "s"): System(Screenshot),
     (modifiers: [Super], key: "p"): System(DisplayToggle),
     (modifiers: [Super, Ctrl], key: "p"): System(PlayPause),

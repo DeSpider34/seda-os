@@ -53,6 +53,7 @@ struct Apparence {
     erreur: Option<String>,
     vignettes: Vignettes,
     toile: Toile,
+    oled: bool,
 }
 
 /// Les aperçus ne sont redessinés que si un réglage change.
@@ -93,6 +94,7 @@ enum Message {
     Transition(Transition),
     Alternance(Alternance),
     Super(bool),
+    Oled(bool),
     Retablir,
     /// Un réglage a pu changer ailleurs, par exemple avec la commande `seda`.
     Relire,
@@ -158,7 +160,7 @@ impl Application for Apparence {
             let lues = tokio::task::spawn_blocking(toile::lire_applis).await.unwrap_or_default();
             Message::Toile(toile::Message::Applis(lues))
         });
-        (Self { core, etat, erreur: None, vignettes, toile: Toile::nouvelle() }, applis)
+        (Self { core, etat, erreur: None, vignettes, toile: Toile::nouvelle(), oled: seda::oled::protege() }, applis)
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -182,6 +184,10 @@ impl Application for Apparence {
             } else {
                 ToucheSuper::Recherche
             })),
+            Message::Oled(oui) => {
+                self.appliquer(seda::oled::proteger(oui));
+                self.oled = seda::oled::protege();
+            }
             Message::Retablir => self.appliquer(seda::retablir()),
             Message::Relire => {
                 self.toile.relire();
@@ -287,7 +293,7 @@ impl Application for Apparence {
                 .description("Sinon, elle ouvre la recherche")
                 .toggler(e.touche_super == ToucheSuper::Fenetres, Message::Super),
         );
-        let mut page = widget::column::with_capacity(16).spacing(14).max_width(LARGEUR);
+        let mut page = widget::column::with_capacity(18).spacing(14).max_width(LARGEUR);
         if let Some(erreur) = &self.erreur {
             page = page.push(widget::warning(erreur.as_str()));
         }
@@ -307,6 +313,13 @@ impl Application for Apparence {
         if e.disposition == Some(Disposition::Toile) {
             page = page.push(self.toile.vue().map(Message::Toile));
         }
+        page = page.push(widget::text::title4("Écran")).push(
+            settings::section().add(
+                settings::item::builder("Protéger l'écran OLED")
+                    .description("Sans rien toucher : la barre s'assombrit après une minute, l'Orbe se déplace un peu, et l'écran s'éteint après cinq minutes")
+                    .toggler(self.oled, Message::Oled),
+            ),
+        );
         page = page.push(settings::section().add(
             settings::item::builder("Revenir à l'allure d'origine")
                 .description("Couleurs, fonds d'écran, icônes et polices de Seda")

@@ -1,0 +1,12 @@
+[Unit]
+Description=Sauvegarde automatique, chaque heure
+ConditionUser=!@system
+
+[Timer]
+Unit=seda-sauvegarde-auto.service
+OnStartupSec=10min
+OnUnitActiveSec=1h
+RandomizedDelaySec=3min
+
+[Install]
+WantedBy=timers.target

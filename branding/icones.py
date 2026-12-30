@@ -30,6 +30,7 @@ G = {
     "ecran": "M4 5h16v11H4zM9 20h6M12 16v4",
     "maj": "M20 11a8 8 0 0 0-14.500-4L4 8.500M4 4v4.500h4.500M4 13a8 8 0 0 0 14.500 4L20 15.500M20 20v-4.500h-4.500",
     "disque": "M12 4v9M8 9.500l4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
+    "coffre": "M6 4h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M7 19v1.500M17 19v1.500M12 8a3.500 3.500 0 1 0 0 7a3.500 3.500 0 0 0 0-7M12 8v1.800M14.500 14l-1.300-1.300M9.500 14l1.300-1.300",
     "bouclier": "M12 3l7 3v5c0 5-3 8-7 10c-4-2-7-5-7-10V6zM8.700 11.800l2.400 2.400 4.300-4.600",
     "bulle": "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M7.500 11.500a5 5 0 0 1 4-4.500",
     "oeil": "M2.500 12c3-5 6-7 9.500-7s6.500 2 9.500 7c-3 5-6 7-9.500 7s-6.500-2-9.500-7M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6",
@@ -109,6 +110,8 @@ def dessiner(couleur, t):
         ("org.seda.Bulle", "bulle", t["clair"], t["encre"]),
         ("org.seda.Sentinelle", "oeil", t["face"], t["encre"]),
         ("org.seda.Labo", "fiole", t["nuit"], t["clair"]),
+        ("org.seda.Sauvegarde", "coffre", t["vif"], "#FFFFFF"),
+        ("org.seda.Sites", "web", t["pale"], t["accent_clair"]),
         ("org.seda.Installer", "disque", t["clair"], t["encre"]),
         ("org.seda.Accueil", "etoile", t["pale"], t["accent_clair"])):
         (applis / f"{nom}.svg").write_text(appli(g, fond, encre))

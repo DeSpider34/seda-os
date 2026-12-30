@@ -1,6 +1,6 @@
 [package]
 name = "seda"
-version = "0.5.2"
+version = "0.6.0"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "Réglages d'apparence de Seda OS : mode, disposition, effets"
@@ -12,6 +12,7 @@ cosmic-theme = { git = "https://github.com/pop-os/libcosmic", rev = "ea55b484866
 seda-sentinelle = { path = "../seda-sentinelle" }
 seda-theme = { path = "../seda-theme" }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [dev-dependencies]
 tempfile = "3"

@@ -83,3 +83,9 @@ pub fn detacher<S: AsRef<OsStr>>(programme: &str, arguments: impl IntoIterator<I
     std::thread::spawn(move || enfant.wait());
     Ok(())
 }
+
+/// Première lettre en majuscule, pour un message affiché seul.
+pub fn majuscule(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map_or(String::new(), |p| p.to_uppercase().chain(c).collect())
+}

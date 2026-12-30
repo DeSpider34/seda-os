@@ -5,14 +5,16 @@ use cosmic::app::{Core, Settings, Task};
 use cosmic::iced::{Alignment, Length, Limits, Size};
 use cosmic::widget::{self, settings};
 use cosmic::{Application, Element, executor};
+use seda::navigateurs::{self, NAVIGATEURS};
 use seda::{Couleur, Disposition, Erreur, Etat, Mode};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 use crate::apparence::TEXTE;
+use crate::commun::{a_part, textes};
 use crate::vignettes;
 
-const PAGES: usize = 4;
+const PAGES: usize = 5;
 const INSTALLATEUR: &str = "/usr/local/bin/seda-installer";
 
 /// Témoin : la fenêtre ne s'ouvre plus une fois fermée ou terminée.
@@ -38,6 +40,9 @@ struct Accueil {
     erreur: Option<String>,
     essai: bool,
     dessins: Dessins,
+    /// Navigateur habituel, et celui en cours d'installation.
+    navigateur: Option<usize>,
+    installe: Option<usize>,
 }
 
 struct Dessins {
@@ -74,6 +79,8 @@ enum Message {
     Mode(Mode),
     Couleur(Couleur),
     Disposition(Disposition),
+    Navigateur(usize),
+    Adopte(usize, Result<(), String>),
     Installer,
     Terminer,
 }
@@ -166,6 +173,31 @@ impl Accueil {
             .into()
     }
 
+    fn navigateur(&self) -> Element<'_, Message> {
+        let mut liste = settings::section();
+        for (i, n) in NAVIGATEURS.iter().enumerate() {
+            let bouton: Element<'_, Message> = if self.installe == Some(i) {
+                widget::indeterminate_circular().size(28.0).into()
+            } else if self.navigateur == Some(i) {
+                widget::icon::from_name("object-select-symbolic").size(20).into()
+            } else {
+                widget::button::standard("Choisir").on_press_maybe(self.installe.is_none().then_some(Message::Navigateur(i))).into()
+            };
+            liste = liste.add(widget::row::with_capacity(2).push(textes(n.nom, n.detail)).push(bouton).spacing(12).align_y(Alignment::Center));
+        }
+        let note = if self.installe.is_some() {
+            "Installation en cours. Tu peux continuer, elle se finira toute seule."
+        } else {
+            "Les autres restent disponibles dans le Store, et tu peux changer d'avis."
+        };
+        widget::column::with_capacity(3)
+            .push(widget::text::title3("Ton navigateur"))
+            .push(liste)
+            .push(widget::text::caption(note))
+            .spacing(14)
+            .into()
+    }
+
     fn gestes() -> Element<'static, Message> {
         let mut clavier = settings::section().title("Au clavier");
         for (quoi, touches) in [
@@ -213,7 +245,8 @@ impl Application for Accueil {
         let etat = seda::etat();
         let dessins = Dessins::nouveaux(&etat);
         let essai = Path::new(INSTALLATEUR).exists();
-        (Self { core, page: 0, etat, erreur: None, essai, dessins }, Task::none())
+        let s = Self { core, page: 0, etat, erreur: None, essai, dessins, navigateur: navigateurs::actuel(), installe: None };
+        (s, Task::none())
     }
 
     fn on_app_exit(&mut self) -> Option<Message> {
@@ -227,6 +260,20 @@ impl Application for Accueil {
             Message::Mode(m) => self.appliquer(seda::choisir_mode(m)),
             Message::Couleur(c) => self.appliquer(seda::choisir_couleur(c)),
             Message::Disposition(d) => self.appliquer(seda::choisir_disposition(d)),
+            Message::Navigateur(i) => {
+                if let Some(n) = NAVIGATEURS.get(i) {
+                    self.installe = Some(i);
+                    self.erreur = None;
+                    return a_part(move || n.adopter(), move |r| Message::Adopte(i, r), Message::Adopte(i, Err("installation interrompue".into())));
+                }
+            }
+            Message::Adopte(i, r) => {
+                self.installe = None;
+                match r {
+                    Ok(()) => self.navigateur = Some(i),
+                    Err(e) => self.erreur = Some(e),
+                }
+            }
             Message::Installer => match std::process::Command::new(INSTALLATEUR).spawn() {
                 Ok(mut enfant) => {
                     // Récupère le programme à sa fin, sans bloquer la fenêtre.
@@ -247,6 +294,7 @@ impl Application for Accueil {
             0 => self.bienvenue(),
             1 => self.couleurs(),
             2 => self.disposition(),
+            3 => self.navigateur(),
             _ => Self::gestes(),
         };
         let mut points = widget::row::with_capacity(PAGES).spacing(8).align_y(Alignment::Center);

@@ -1,0 +1,11 @@
+[Unit]
+Description=Sauvegarde automatique, si le disque est branché
+ConditionPathExists=%h/.config/seda/sauvegarde/disque
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/seda sauvegarde automatique
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=1500M

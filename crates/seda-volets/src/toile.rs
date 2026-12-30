@@ -82,6 +82,7 @@ pub struct Toile {
     invitees: [Option<String>; FILS],
     /// Change quand une appli posée change.
     version: u32,
+    glisse: (i8, i8),
 }
 
 /// Roue ouverte. `choix` est la direction prise, `branche` le deuxième cran.
@@ -150,6 +151,25 @@ fn polaire(c: Point, r: f32, a: f32) -> Point {
 fn repere(taille: Size) -> (f32, Point) {
     let u = (taille.height / 1200.0).min(taille.width / 1300.0).max(0.4);
     (u, Point::new(taille.width / 2.0, taille.height / 2.0))
+}
+
+fn glisser(p: Point, (x, y): (i8, i8)) -> Point {
+    Point::new(p.x + f32::from(x), p.y + f32::from(y))
+}
+
+/// Durée d'une place, en secondes.
+const PAS_OLED: u64 = 240;
+
+/// Écart du centre à ce moment, de -8 à 8 pixels. Il change de deux pixels toutes les quatre
+/// minutes : on ne le voit pas, et aucun trait ne reste longtemps au même endroit.
+fn glisse(secondes: u64) -> (i8, i8) {
+    // Deux allers-retours de 8 et 7 pas, sans diviseur commun : le cercle passe partout.
+    let va_et_vient = |pas: u64, n: u64| {
+        let p = pas % (2 * n);
+        i8::try_from(2 * p.min(2 * n - p)).unwrap_or(0) - i8::try_from(n).unwrap_or(0)
+    };
+    let pas = secondes / PAS_OLED;
+    (va_et_vient(pas, 8), va_et_vient(pas, 7))
 }
 
 /// Direction pointée depuis le centre.
@@ -264,6 +284,15 @@ impl Toile {
         Self { heure: maintenant(), ..Self::default() }
     }
 
+    /// Met l'heure à jour, et déplace un peu le cercle quand c'est le moment.
+    pub fn passer(&mut self, secondes: u64, proteger: impl FnOnce() -> bool) {
+        self.heure = maintenant();
+        let voulue = glisse(secondes);
+        if voulue != self.glisse {
+            self.glisse = if proteger() { voulue } else { (0, 0) };
+        }
+    }
+
     /// Relie les fils choisis aux applis installées.
     /// `fenetres` : noms d'applis des fenêtres ouvertes, la dernière utilisée d'abord.
     pub fn poser(&mut self, places: &Places, applis: &[Arc<Appli>], fenetres: &[String]) {
@@ -329,12 +358,12 @@ impl Toile {
                 branches: Vec::new(),
             },
         });
-        Scene { fils, lettres: self.lettres, heure: self.heure.clone(), couleurs }
+        Scene { fils, lettres: self.lettres, heure: self.heure.clone(), couleurs, glisse: self.glisse }
     }
 
     /// Change dès que `scene` donnerait autre chose, sans avoir à la construire.
-    pub fn empreinte(&self) -> (u32, String, String) {
-        (self.version, self.heure.0.clone(), cosmic::icon_theme::default())
+    pub fn empreinte(&self) -> (u32, (i8, i8), String, String) {
+        (self.version, self.glisse, self.heure.0.clone(), cosmic::icon_theme::default())
     }
 }
 
@@ -377,6 +406,7 @@ pub struct Scene {
     lettres: [char; FILS],
     heure: (String, String),
     pub couleurs: Couleurs,
+    pub glisse: (i8, i8),
 }
 
 /// `profil` donne l'opacité selon la distance au centre, de 0 à 1.
@@ -463,8 +493,8 @@ fn tour(c: Point, r: f32) -> Path {
 }
 
 /// Les tours, puis les huit fils entre `depart` et `bout`.
-fn toile(f: &mut Frame, t: &Teintes, tours: &[f32], (depart, bout): (f32, f32), force: f32) {
-    let (u, c) = repere(f.size());
+fn toile(f: &mut Frame, t: &Teintes, c: Point, tours: &[f32], (depart, bout): (f32, f32), force: f32) {
+    let (u, _) = repere(f.size());
     let mut opacite = 0.62;
     let mut largeur = 2.2;
     for r in tours {
@@ -512,6 +542,7 @@ pub enum Dessin {
 /// Tout ce qui ne bouge jamais. Peint une seule fois, voir `peintre`.
 fn peindre_fond(r: &mut Renderer, taille: Size, cle: &Cle) {
     let (u, c) = repere(taille);
+    let c = glisser(c, cle.glisse);
     let t = &cle.teintes;
     let plein = Rectangle::with_size(taille);
     let (ombres, centre, rayon) = match cle.dessin {
@@ -526,14 +557,14 @@ fn peindre_fond(r: &mut Renderer, taille: Size, cle: &Cle) {
         let f = &mut cadre;
         match cle.dessin {
             Dessin::Bureau => {
-                toile(f, t, &[215.0, ANNEAU, 455.0, 585.0], (CENTRE, 720.0), 1.0);
+                toile(f, t, c, &[215.0, ANNEAU, 455.0, 585.0], (CENTRE, 720.0), 1.0);
                 disque_central(f, t, c, CENTRE * u, u);
             }
             Dessin::Roue => {
                 // Sans verre dépoli, le bureau reste net derrière : on le cache davantage.
                 let voile = if cle.transparent { 0.45 } else { 0.86 };
                 f.fill_rectangle(Point::ORIGIN, taille, alpha(t.nuit, voile));
-                toile(f, t, &[ROUE_DEHORS + 92.0, ROUE_DEHORS + 190.0], (ROUE_DEHORS, ROUE_DEHORS + 270.0), 0.6);
+                toile(f, t, c, &[ROUE_DEHORS + 92.0, ROUE_DEHORS + 190.0], (ROUE_DEHORS, ROUE_DEHORS + 270.0), 0.6);
                 for (i, l) in cle.lettres.into_iter().enumerate() {
                     let p = part(c, ROUE_DEDANS * u, ROUE_DEHORS * u, angle(i), DEMI);
                     f.fill(&p, alpha(t.fond, 0.94));
@@ -598,6 +629,20 @@ pub fn maintenant() -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_cercle_se_promene_sans_s_eloigner_ni_sauter() {
+        let places: Vec<_> = (0..200).map(|i| glisse(i * PAS_OLED)).collect();
+        assert!(places.iter().all(|(x, y)| x.abs() <= 8 && y.abs() <= 7));
+        assert!(places.windows(2).all(|p| (p[0].0 - p[1].0).abs() <= 2 && (p[0].1 - p[1].1).abs() <= 2));
+        let mut uniques = places.clone();
+        uniques.sort_unstable();
+        uniques.dedup();
+        // Toutes les places atteignables d'une grille de 9 sur 8, parcourue en diagonale.
+        assert_eq!(uniques.len(), 9 * 8 / 2);
+        assert_eq!(glisse(0), glisse(PAS_OLED - 1));
+        glisse(u64::MAX);
+    }
 
     const ECRAN: Size = Size { width: 1920.0, height: 1200.0 };
 

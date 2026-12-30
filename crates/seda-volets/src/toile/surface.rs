@@ -6,7 +6,7 @@
 
 use super::peintre::Reserve;
 use super::vie::{Moment, Vie};
-use super::{Message, Roue, Scene, Zone, zone_bureau, zone_roue};
+use super::{Message, Roue, Scene, Zone, glisser, zone_bureau, zone_roue};
 use cosmic::cctk::sctk;
 use cosmic::cctk::wayland_client::globals::{GlobalList, registry_queue_init};
 use cosmic::cctk::wayland_client::protocol::{
@@ -350,6 +350,11 @@ impl Affichage {
     fn souris(&mut self, qui: Option<usize>, ici: Option<Point>, entre: Option<u32>) {
         let scene = self.scene.clone();
         let Some((s, roue)) = self.acces(qui) else { return };
+        // Tout se calcule comme si le cercle était au milieu.
+        let ici = match (&scene, roue) {
+            (Some(m), None) => ici.map(|p| glisser(p, (-m.glisse.0, -m.glisse.1))),
+            _ => ici,
+        };
         if roue.is_some() {
             if entre.is_some() {
                 s.entree = ici;

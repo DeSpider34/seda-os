@@ -88,6 +88,7 @@ impl Moment<'_> {
             sombre: c.sombre,
             transparent: c.transparent,
             lettres: self.scene.lettres,
+            glisse: if self.roue.is_some() { (0, 0) } else { self.scene.glisse },
         }
     }
 

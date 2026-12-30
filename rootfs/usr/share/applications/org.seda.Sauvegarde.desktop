@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sauvegarde
+GenericName=Copie de tes fichiers
+Comment=Copie chiffrée sur un disque, avec les anciennes versions
+Exec=seda-apparence sauvegarde
+Icon=org.seda.Sauvegarde
+Terminal=false
+Categories=COSMIC;System;
+Keywords=sauvegarde;backup;copie;restaurer;récupérer;disque;usb;historique;Seda;
+StartupNotify=true

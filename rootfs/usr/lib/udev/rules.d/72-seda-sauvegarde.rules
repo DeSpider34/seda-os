@@ -1,0 +1,2 @@
+# Un disque externe vient d'être branché : la sauvegarde automatique regarde si c'est le sien.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_UUID}=="?*", ENV{UDISKS_IGNORE}!="1", ENV{ID_BUS}=="usb|mmc|ata|scsi", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="seda-sauvegarde-auto.service"

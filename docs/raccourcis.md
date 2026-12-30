@@ -66,6 +66,8 @@ Dans cette disposition, `Super+Q` ne ferme plus la fenêtre : utilise `Alt+F4`. 
 | `Super+Ctrl+F` | Plein écran |
 | `Super+flèches` | Passer d'une fenêtre à l'autre |
 | `Super+Maj+flèches` | Déplacer la fenêtre |
+| Tirer une fenêtre vers le haut | La poser dans une case de la grille |
+| `Super+Ctrl+G` | Case suivante de la grille (`Super+Ctrl+Maj+G` : la précédente) |
 | `Super+Y` | Rangement automatique des fenêtres |
 | `Super+Maj+G` | Garder la fenêtre sur tous les espaces |
 | `Alt+Tab` | Changer de fenêtre, en images (`Alt+Maj+Tab` dans l'autre sens) |
