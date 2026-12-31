@@ -74,28 +74,60 @@ alias grep='grep --color=auto' ip='ip -color=auto' diff='diff --color=auto'
 setopt prompt_subst
 autoload -Uz vcs_info add-zsh-hook
 zstyle ':vcs_info:*' enable git
-zstyle ':vcs_info:git:*' formats ' %F{8}sur%f %F{6}%b%f'
-zstyle ':vcs_info:git:*' actionformats ' %F{8}sur%f %F{6}%b%f %F{3}%a%f'
+zstyle ':vcs_info:git:*' formats '%b'
+zstyle ':vcs_info:git:*' actionformats '%b %a'
 zmodload zsh/datetime
-_seda_avant() { _seda_debut=$EPOCHREALTIME }
+zmodload -F zsh/mapfile p:mapfile
+# Le terminal de Seda montre lui-même le dossier, la branche et le résultat. On lui
+# signale chaque commande ; ailleurs (SSH, tmux, console), l'invite dit tout.
+_seda_fenetre=
+[[ -n ${SEDA_TERMINAL-} && -z ${TMUX-}${STY-}${SSH_CONNECTION-} ]] && _seda_fenetre=1
+_seda_avant() {
+    _seda_debut=$EPOCHREALTIME
+    [[ -n $_seda_fenetre ]] && print -rn -- $'\e]2;seda;D;'"${${1//[[:cntrl:]]/ }[1,160]}"$'\a'
+}
 _seda_apres() {
+    # Avant tout le reste : le résultat de la commande qui vient de finir.
+    local code=$?
     vcs_info
-    _seda_duree=
+    local branche=${vcs_info_msg_0_//[[:cntrl:];%]/ } etat=
+    _seda_duree= _seda_marque= _seda_dossier='%~' _seda_git=
+    local -i s=0
     if [[ -n ${_seda_debut-} ]]; then
-        local -i s=$(( EPOCHREALTIME - _seda_debut ))
-        (( s >= 60 )) && _seda_duree=" %F{8}$(( s / 60 )) min $(( s % 60 )) s%f"
-        (( s >= 3 && s < 60 )) && _seda_duree=" %F{8}$s s%f"
+        s=$(( EPOCHREALTIME - _seda_debut ))
+        etat=$code
         unset _seda_debut
     fi
-    # Titre de la fenêtre : le dossier. « (V) » neutralise un nom piégé.
-    print -n -- "\e]0;${(V)${(%):-%~}}\a"
+    if [[ -z $_seda_fenetre ]]; then
+        [[ -n $branche ]] && _seda_git=" %F{8}sur%f %F{6}$branche%f"
+        (( s >= 60 )) && _seda_duree=" %F{8}$(( s / 60 )) min $(( s % 60 )) s%f"
+        (( s >= 3 && s < 60 )) && _seda_duree=" %F{8}$s s%f"
+        # Titre de la fenêtre : le dossier. « (V) » neutralise un nom piégé.
+        print -n -- "\e]0;${(V)${(%):-%~}}\a"
+        return
+    fi
+    print -rn -- $'\e]2;seda;F;'"$etat;$s;$branche;${(V)${(%):-%~}}"$'\a'
+    # Une case vide au-dessus de l'invite porte le résultat, sous forme de lien invisible.
+    _seda_marque=$'%{\e]8;;seda:'"$etat;$s"$'\e\\%} %{\e]8;;\e\\%}\n'
+    _seda_dossier=
+    # Le style peut changer en direct : il est relu à chaque invite, sans lancer de programme.
+    local style=${mapfile[${XDG_CONFIG_HOME:-$HOME/.config}/cosmic/com.system76.CosmicTerm/v1/seda_style]-}
+    case $style in
+        (Fil*) _seda_fleche= ;;
+        (Rideau*) _seda_fleche='❯ ' _seda_dossier='%1~ ' ;;
+        (*) _seda_fleche='❯ ' ;;
+    esac
 }
 add-zsh-hook preexec _seda_avant
 add-zsh-hook precmd _seda_apres
-_seda_hote=
+_seda_hote= _seda_fleche='❯ '
 [[ -n ${SSH_CONNECTION-} ]] && _seda_hote='%F{3}%n@%m%f '
-PROMPT='%(#.%F{1}root %f.)${_seda_hote}%F{5}%B%~%b%f${vcs_info_msg_0_}${_seda_duree}%(?.. %F{1}✘ %?%f)
+if [[ -n $_seda_fenetre ]]; then
+    PROMPT='${_seda_marque}%(#.%F{1}root %f.)${_seda_dossier:+%F{5\}$_seda_dossier%f}${_seda_fleche:+%F{5\}$_seda_fleche%f}'
+else
+    PROMPT='%(#.%F{1}root %f.)${_seda_hote}%F{5}%B%~%b%f${_seda_git}${_seda_duree}%(?.. %F{1}✘ %?%f)
 %(?.%F{5}.%F{1})❯%f '
+fi
 
 # --- Suggestion grisée, tirée de l'historique puis de la complétion
 if [[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then

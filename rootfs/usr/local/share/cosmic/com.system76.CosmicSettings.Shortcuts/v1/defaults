@@ -118,6 +118,8 @@
     (modifiers: [Super], key: "space"): System(Launcher),
     (modifiers: [Super, Shift], key: "space"): System(InputSourceSwitch),
     (modifiers: [Super], key: "Return"): System(Terminal),
+    (modifiers: [Super], key: "twosuperior"): Spawn("cosmic-term --rideau"),
+    (modifiers: [Super], key: "grave"): Spawn("cosmic-term --rideau"),
     (modifiers: [Super], key: "e"): System(HomeFolder),
     (modifiers: [Super], key: "c"): Spawn("cosmic-edit"),
     (modifiers: [Super, Shift], key: "c"): Spawn("seda-volets controle"),

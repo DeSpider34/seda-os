@@ -57,9 +57,9 @@ for f in [*(R / "etc").rglob("*"), RACINE / "config/seda.conf", RACINE / "build.
 
 # Les patchs correspondent aux versions figées.
 conf = (RACINE / "config/seda.conf").read_text()
-for nom in ("COMP", "FILES", "GREETER", "PANEL"):
+for nom in ("COMP", "FILES", "GREETER", "PANEL", "TERM"):
     verifier(re.search(rf"SEDA_{nom}_COMMIT=[0-9a-f]{{40}}\b", conf), f"commit complet attendu : {nom}")
-for p in ("cosmic-comp", "cosmic-files", "cosmic-greeter", "cosmic-panel"):
+for p in ("cosmic-comp", "cosmic-files", "cosmic-greeter", "cosmic-panel", "cosmic-term"):
     verifier((RACINE / f"patchs/{p}.patch").stat().st_size > 500, f"patch absent : {p}")
 
 # Icônes : SVG valides, sans script ni lien vers l'extérieur.

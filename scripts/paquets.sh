@@ -75,7 +75,7 @@ if [ -x "$PRODUITS/cosmic-comp" ]; then
     mkdir -p "$c/lib/seda" "$c/bin"
     install -m 755 "$PRODUITS/cosmic-comp" "$PRODUITS/cosmic-greeter" "$PRODUITS/cosmic-panel" \
         "$c/lib/seda/"
-    install -m 755 "$PRODUITS/cosmic-files" "$c/bin/"
+    install -m 755 "$PRODUITS/cosmic-files" "$PRODUITS/cosmic-term" "$c/bin/"
     fabriquer seda-cosmic
 fi
 (cd "$SORTIE" && ls -sh -- *.deb)

@@ -122,6 +122,10 @@ choix!(
     Alternance { Cartes = "cartes", Carrousel = "carrousel", Grille = "grille", Liste = "liste" }
 );
 choix!(
+    /// Allure du terminal.
+    StyleTerminal { Voile = "voile", Fil = "fil", Rideau = "rideau" }
+);
+choix!(
     /// Ce que fait la touche Super, seule.
     ToucheSuper { Fenetres = "fenetres", Recherche = "recherche" }
 );
@@ -190,6 +194,7 @@ pub struct Etat {
     pub transition: Transition,
     pub alternance: Alternance,
     pub touche_super: ToucheSuper,
+    pub terminal: StyleTerminal,
 }
 
 // Formes attendues par cosmic-panel, réduites à ce dont Seda se sert.
@@ -312,6 +317,7 @@ pub fn etat() -> Etat {
         transition,
         alternance,
         touche_super,
+        terminal: terminal::style(),
     }
 }
 
@@ -608,6 +614,15 @@ pub fn choisir_alternance(alternance: Alternance) -> Result<(), Erreur> {
     };
     Config::new(COMPOSITEUR, VERSION)?.set("seda_alternance", valeur)?;
     Ok(())
+}
+
+/// Change l'allure du terminal. Les fenêtres ouvertes suivent aussitôt.
+///
+/// # Errors
+/// Si le réglage ne peut pas être enregistré.
+pub fn choisir_terminal(style: StyleTerminal) -> Result<(), Erreur> {
+    let _verrou = verrou()?;
+    terminal::choisir(style)
 }
 
 /// Change ce que fait la touche Super, seule.

@@ -4487,7 +4487,7 @@ dependencies = [
 
 [[package]]
 name = "seda"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cosmic-config 1.0.0 (git+https://github.com/pop-os/libcosmic?rev=ea55b4848667f4ade977f81b302cf72e6a99e9b4)",
  "cosmic-theme",
@@ -4500,7 +4500,7 @@ dependencies = [
 
 [[package]]
 name = "seda-apparence"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "futures",
  "libcosmic",
@@ -4512,7 +4512,7 @@ dependencies = [
 
 [[package]]
 name = "seda-bulle"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "rustix 1.1.7",
  "serde_json",
@@ -4523,7 +4523,7 @@ dependencies = [
 
 [[package]]
 name = "seda-copies"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "rustix 1.1.7",
  "tempfile",
@@ -4531,7 +4531,7 @@ dependencies = [
 
 [[package]]
 name = "seda-gestes"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "input",
  "rustix 1.1.7",
@@ -4541,7 +4541,7 @@ dependencies = [
 
 [[package]]
 name = "seda-sentinelle"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "rustix 1.1.7",
  "serde_json",
@@ -4550,7 +4550,7 @@ dependencies = [
 
 [[package]]
 name = "seda-theme"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cosmic-config 1.0.0 (git+https://github.com/pop-os/libcosmic?rev=ea55b4848667f4ade977f81b302cf72e6a99e9b4)",
  "cosmic-theme",
@@ -4559,7 +4559,7 @@ dependencies = [
 
 [[package]]
 name = "seda-volets"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cosmic-launch",
  "futures",

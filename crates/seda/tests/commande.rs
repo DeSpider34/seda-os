@@ -55,7 +55,7 @@ fn racine() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
 }
 
-const DEPART: &str = "mode sombre\ndisposition dock\neffets complets\ncouleur violet\ntransition cube\nalt-tab cartes\nsuper fenetres\n";
+const DEPART: &str = "mode sombre\ndisposition dock\neffets complets\ncouleur violet\ntransition cube\nalt-tab cartes\nsuper fenetres\nterminal voile\n";
 const COULEURS: [&str; 8] =
     ["violet", "nuit", "ciel", "emeraude", "ambre", "rose", "corail", "graphite"];
 
@@ -75,7 +75,7 @@ fn toutes_les_combinaisons() {
                 b.ok(&["effets", effets]);
                 assert_eq!(
                     b.etat(),
-                    format!("mode {mode}\ndisposition {disposition}\neffets {effets}\ncouleur violet\ntransition cube\nalt-tab cartes\nsuper fenetres\n")
+                    format!("mode {mode}\ndisposition {disposition}\neffets {effets}\ncouleur violet\ntransition cube\nalt-tab cartes\nsuper fenetres\nterminal voile\n")
                 );
             }
         }
@@ -238,7 +238,7 @@ fn suite_de_changements_au_hasard() {
         b.ok(&["super", z]);
         assert_eq!(
             b.etat(),
-            format!("mode {m}\ndisposition {d}\neffets {e}\ncouleur {c}\ntransition {t}\nalt-tab {a}\nsuper {z}\n")
+            format!("mode {m}\ndisposition {d}\neffets {e}\ncouleur {c}\ntransition {t}\nalt-tab {a}\nsuper {z}\nterminal voile\n")
         );
     }
 }
@@ -392,4 +392,18 @@ fn reparer_seulement_quand_il_faut() {
     b.ok(&["reparer"]);
     assert!(police(&b).contains("Figtree"));
     assert!(b.etat().contains("couleur corail"));
+}
+
+#[test]
+fn style_du_terminal() {
+    let b = Bureau::neuf();
+    for (choix, forme) in [("fil", "Fil"), ("rideau", "Rideau"), ("voile", "Voile")] {
+        b.ok(&["terminal", choix]);
+        assert_eq!(b.lire("CosmicTerm", "seda_style").trim(), forme);
+        assert!(b.etat().ends_with(&format!("terminal {choix}\n")));
+    }
+    assert!(!b.commande().args(["terminal", "blocs"]).output().unwrap().status.success());
+    // Une valeur abîmée ne bloque rien.
+    fs::write(b.cle("CosmicTerm", "seda_style"), "n'importe quoi").unwrap();
+    assert!(b.etat().ends_with("terminal voile\n"));
 }

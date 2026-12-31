@@ -1,12 +1,39 @@
-//! Couleurs du terminal, accordées à la couleur du bureau.
+//! Couleurs du terminal, accordées à celle du bureau, et son style.
 
-use crate::{Config, ConfigGet, ConfigSet, Erreur, VERSION};
+use crate::{Config, ConfigGet, ConfigSet, Erreur, StyleTerminal, VERSION};
 use seda_theme::Palette;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 const TERMINAL: &str = "com.system76.CosmicTerm";
 const NOM: &str = "Seda";
+
+/// Forme attendue par le terminal de Seda.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+enum Forme {
+    Voile,
+    Fil,
+    Rideau,
+}
+
+pub(crate) fn style() -> StyleTerminal {
+    let lu = Config::new(TERMINAL, VERSION).ok().and_then(|c| c.get::<Forme>("seda_style").ok());
+    lu.map_or(StyleTerminal::Voile, |f| match f {
+        Forme::Voile => StyleTerminal::Voile,
+        Forme::Fil => StyleTerminal::Fil,
+        Forme::Rideau => StyleTerminal::Rideau,
+    })
+}
+
+pub(crate) fn choisir(style: StyleTerminal) -> Result<(), Erreur> {
+    let forme = match style {
+        StyleTerminal::Voile => Forme::Voile,
+        StyleTerminal::Fil => Forme::Fil,
+        StyleTerminal::Rideau => Forme::Rideau,
+    };
+    Config::new(TERMINAL, VERSION)?.set("seda_style", forme)?;
+    Ok(())
+}
 
 /// Huit couleurs « ANSI ». Rouge, vert et jaune gardent leur sens : erreur,
 /// réussite et attention. Les autres suivent la couleur choisie.

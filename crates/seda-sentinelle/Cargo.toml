@@ -1,6 +1,6 @@
 [package]
 name = "seda-sentinelle"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "Sentinelle de Seda OS : quelle appli parle à quel serveur, et comment la couper"

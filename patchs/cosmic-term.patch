@@ -1,0 +1,2565 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index dfdad4f..401569d 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -72,7 +72,7 @@ dependencies = [
+  "serde",
+  "tokio",
+  "tokio-stream",
+- "zbus 5.19.0",
++ "zbus 5.19.2",
+ ]
+ 
+ [[package]]
+@@ -126,6 +126,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0fca89247609239eeb6915e6991111866b92d7b31025e69302bbf430cc4d2c38"
+ dependencies = [
+  "cfg-if",
++ "getrandom 0.3.4",
+  "getrandom 0.4.3",
+  "once_cell",
+  "serde",
+@@ -341,7 +342,7 @@ dependencies = [
+  "wayland-backend",
+  "wayland-client",
+  "wayland-protocols",
+- "zbus 6.5.0",
++ "zbus 6.11.1",
+ ]
+ 
+ [[package]]
+@@ -516,7 +517,7 @@ dependencies = [
+  "enumflags2",
+  "serde",
+  "static_assertions",
+- "zbus 5.19.0",
++ "zbus 5.19.2",
+  "zbus-lockstep",
+  "zbus-lockstep-macros",
+  "zbus_names",
+@@ -531,7 +532,7 @@ checksum = "2230e48787ed3eb4088996eab66a32ca20c0b67bbd4fd6cdfe79f04f1f04c9fc"
+ dependencies = [
+  "atspi-common",
+  "serde",
+- "zbus 5.19.0",
++ "zbus 5.19.2",
+ ]
+ 
+ [[package]]
+@@ -1330,7 +1331,7 @@ dependencies = [
+  "tokio",
+  "tracing",
+  "xdg",
+- "zbus 6.5.0",
++ "zbus 6.11.1",
+ ]
+ 
+ [[package]]
+@@ -1432,7 +1433,7 @@ dependencies = [
+  "tokio",
+  "tracing",
+  "which",
+- "zbus 6.5.0",
++ "zbus 6.11.1",
+ ]
+ 
+ [[package]]
+@@ -1467,7 +1468,7 @@ name = "cosmic-settings-daemon-zbus"
+ version = "1.0.0"
+ source = "git+https://github.com/pop-os/dbus-settings-bindings#6ccc9fbf034220f0142bc907a7d7513b49aba0e1"
+ dependencies = [
+- "zbus 6.5.0",
++ "zbus 6.11.1",
+ ]
+ 
+ [[package]]
+@@ -1823,7 +1824,7 @@ dependencies = [
+  "libc",
+  "option-ext",
+  "redox_users 0.5.3",
+- "windows-sys 0.61.2",
++ "windows-sys 0.59.0",
+ ]
+ 
+ [[package]]
+@@ -2005,7 +2006,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+ dependencies = [
+  "libc",
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -2492,7 +2493,7 @@ dependencies = [
+  "libc",
+  "log",
+  "rustversion",
+- "windows-link 0.2.1",
++ "windows-link 0.1.3",
+  "windows-result 0.4.1",
+ ]
+ 
+@@ -4077,7 +4078,7 @@ version = "1.4.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7a1886916523694cd6ea3d175f03a1e5010699a2a4cc13696d83d7bea1d80638"
+ dependencies = [
+- "windows-sys 0.61.2",
++ "windows-sys 0.59.0",
+ ]
+ 
+ [[package]]
+@@ -4191,7 +4192,7 @@ dependencies = [
+  "tracing",
+  "unicode-segmentation",
+  "url",
+- "zbus 6.5.0",
++ "zbus 6.11.1",
+ ]
+ 
+ [[package]]
+@@ -4556,7 +4557,7 @@ version = "0.6.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "536bfad37a309d62069485248eeaba1e8d9853aaf951caaeaed0585a95346f08"
+ dependencies = [
+- "windows-sys 0.61.2",
++ "windows-sys 0.60.2",
+ ]
+ 
+ [[package]]
+@@ -4758,7 +4759,7 @@ version = "0.50.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
+ dependencies = [
+- "windows-sys 0.61.2",
++ "windows-sys 0.59.0",
+ ]
+ 
+ [[package]]
+@@ -6094,7 +6095,7 @@ dependencies = [
+  "errno",
+  "libc",
+  "linux-raw-sys 0.12.1",
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -6205,8 +6206,8 @@ dependencies = [
+  "num",
+  "serde",
+  "sha2",
+- "zbus 6.5.0",
+- "zruntime",
++ "zbus 6.11.1",
++ "zruntime 0.2.4",
+ ]
+ 
+ [[package]]
+@@ -6262,9 +6263,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "serde_json"
+-version = "1.0.154"
++version = "1.0.157"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
++checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+ dependencies = [
+  "foldhash 0.2.0",
+  "indexmap 2.14.2",
+@@ -6519,7 +6520,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
+ dependencies = [
+  "libc",
+- "windows-sys 0.61.2",
++ "windows-sys 0.60.2",
+ ]
+ 
+ [[package]]
+@@ -6629,7 +6630,7 @@ name = "switcheroo-control-zbus"
+ version = "1.0.0"
+ source = "git+https://github.com/pop-os/dbus-settings-bindings#6ccc9fbf034220f0142bc907a7d7513b49aba0e1"
+ dependencies = [
+- "zbus 6.5.0",
++ "zbus 6.11.1",
+ ]
+ 
+ [[package]]
+@@ -6727,10 +6728,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+ dependencies = [
+  "fastrand",
+- "getrandom 0.4.3",
++ "getrandom 0.3.4",
+  "once_cell",
+  "rustix 1.1.6",
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -7109,7 +7110,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
+ dependencies = [
+  "memoffset",
+  "tempfile",
+- "windows-sys 0.61.2",
++ "windows-sys 0.60.2",
+ ]
+ 
+ [[package]]
+@@ -7775,7 +7776,7 @@ version = "0.1.11"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
+ dependencies = [
+- "windows-sys 0.61.2",
++ "windows-sys 0.48.0",
+ ]
+ 
+ [[package]]
+@@ -7924,6 +7925,12 @@ version = "0.2.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+ 
++[[package]]
++name = "windows-link"
++version = "0.101.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
++
+ [[package]]
+ name = "windows-numerics"
+ version = "0.2.0"
+@@ -8025,6 +8032,15 @@ dependencies = [
+  "windows-link 0.2.1",
+ ]
+ 
++[[package]]
++name = "windows-sys"
++version = "0.101.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
++dependencies = [
++ "windows-link 0.101.0",
++]
++
+ [[package]]
+ name = "windows-targets"
+ version = "0.48.5"
+@@ -8677,9 +8693,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "zbus"
+-version = "5.19.0"
++version = "5.19.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907"
++checksum = "ab2f4ff70bd33dde7eeb4f4cc8d227d919fdbb45227c26ea72e4e343fb9ffd7b"
+ dependencies = [
+  "async-broadcast",
+  "async-executor",
+@@ -8705,16 +8721,16 @@ dependencies = [
+  "uuid",
+  "windows-sys 0.61.2",
+  "winnow",
+- "zbus_macros 5.19.0",
++ "zbus_macros 5.19.2",
+  "zbus_names",
+  "zvariant",
+ ]
+ 
+ [[package]]
+ name = "zbus"
+-version = "6.5.0"
++version = "6.11.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9a7f9f5dd97fa527c1202ba1cb35d48e07f77d4de8542317c854f7aef22b0668"
++checksum = "7f5d46d7b6e3404f3c333cd18f628991141ba5eb5af92f66fd4f358f2135ffca"
+ dependencies = [
+  "async-trait",
+  "bitflags 2.13.2",
+@@ -8723,20 +8739,20 @@ dependencies = [
+  "hex",
+  "libc",
+  "ordered-stream",
+- "rustix 1.1.6",
+  "serde",
+  "serde_repr",
+- "socket2",
+  "tokio",
+  "tracing",
+  "uds_windows",
+  "uuid",
+- "windows-sys 0.61.2",
++ "windows-sys 0.101.0",
+  "winnow",
+- "zbus_macros 6.5.0",
++ "zbus_macros 6.11.1",
+  "zbus_utils",
+  "zcheapstr",
+- "zruntime",
++ "zocket",
++ "zoter",
++ "zruntime 0.3.1",
+ ]
+ 
+ [[package]]
+@@ -8765,9 +8781,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "zbus_macros"
+-version = "5.19.0"
++version = "5.19.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2990635d09ade6df1868f72f8cac69a876a90981e8bd3c40b1be413f8dc88f40"
++checksum = "c7c03dd632319a517712c52b4839b3ea69b4fe702dc4d695886db808dc5307bd"
+ dependencies = [
+  "proc-macro-crate",
+  "proc-macro2",
+@@ -8780,9 +8796,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "zbus_macros"
+-version = "6.5.0"
++version = "6.11.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2f5aa7f2c4ea81b7ccfb26bafefdb4d1a44dd9d4f82c8426173a3727311743e4"
++checksum = "681247bdd0bae41f81cf1de7e53b4560b9d561fc9e40864ddab890b4f2cf1ba4"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -8803,9 +8819,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "zbus_utils"
+-version = "6.1.0"
++version = "6.2.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "af55e52da295311b368c45bcae221f020e28e97a2420360170ce389218e76ec7"
++checksum = "c5b2310dfa134c532b09cb7449ff9ffa9eae99b4bbfb405dc65d8a9e1dce0e9b"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -8961,7 +8977,7 @@ dependencies = [
+  "ppmd-rust",
+  "sha1",
+  "typed-path",
+- "windows-sys 0.61.2",
++ "windows-sys 0.60.2",
+  "zeroize",
+  "zopfli",
+  "zstd",
+@@ -8979,6 +8995,16 @@ version = "1.0.23"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+ 
++[[package]]
++name = "zocket"
++version = "0.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "be8eafa6d56f6eb4297814ce6df32f8a08a4f48a045e6afcc64704ef7c5cb291"
++dependencies = [
++ "libc",
++ "windows-sys 0.101.0",
++]
++
+ [[package]]
+ name = "zopfli"
+ version = "0.8.4"
+@@ -8991,6 +9017,17 @@ dependencies = [
+  "simd-adler32",
+ ]
+ 
++[[package]]
++name = "zoter"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b726c9307cab4f40398255f35c4fcab7388ab2a842a1833cef0c33d25c7e35b8"
++dependencies = [
++ "libc",
++ "tracing",
++ "zocket",
++]
++
+ [[package]]
+ name = "zruntime"
+ version = "0.2.4"
+@@ -9000,11 +9037,24 @@ dependencies = [
+  "futures-core",
+  "futures-io",
+  "rustix 1.1.6",
+- "socket2",
+  "tracing",
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "zruntime"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e2cd8a3fd6e3ebdf7f59450972a15f22d86fb97c6e6b07b574f9c7391ec20e4f"
++dependencies = [
++ "futures-core",
++ "futures-io",
++ "libc",
++ "tracing",
++ "windows-sys 0.101.0",
++ "zocket",
++]
++
+ [[package]]
+ name = "zstd"
+ version = "0.14.5"
+@@ -9074,9 +9124,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "zvariant"
+-version = "5.15.1"
++version = "5.15.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "80bf6d6cd6a4b601acb64cfb8284cdc643fcfa75ef26ae3c46ec8aa4e8a1fbb7"
++checksum = "e00fd8728c81d48b67a05acc60dae50faeefd3e22affd54593d1012f6d766346"
+ dependencies = [
+  "endi",
+  "enumflags2",
+@@ -9102,9 +9152,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "zvariant_utils"
+-version = "4.2.0"
++version = "4.2.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "bad0294361a320b694a328460dc73add56c306150f5cb6bfafc44446120008a3"
++checksum = "4ffb822eb6f6c1e6270fb5b36ed350e44ac6ae864ac333f9e055d72007b507da"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+diff --git a/src/config.rs b/src/config.rs
+index caedf4d..9b14753 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -241,6 +241,8 @@ pub struct Config {
+     pub default_profile: Option<ProfileId>,
+     #[serde(default)]
+     pub shortcuts_custom: Shortcuts,
++    #[serde(default)]
++    pub seda_style: crate::seda::Style,
+ }
+ 
+ impl Default for Config {
+@@ -267,6 +269,7 @@ impl Default for Config {
+             use_bright_bold: false,
+             default_profile: None,
+             shortcuts_custom: Shortcuts::default(),
++            seda_style: crate::seda::Style::default(),
+         }
+     }
+ }
+diff --git a/src/main.rs b/src/main.rs
+index d84d300..a034504 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -12,7 +12,7 @@ use cosmic::widget::segmented_button::{InsertPosition, ReorderEvent};
+ use cosmic::{
+     Application, ApplicationExt, Element, action,
+     app::{Core, Settings, Task, context_drawer},
+-    cosmic_config::{self, ConfigSet, CosmicConfigEntry},
++    cosmic_config::{self, ConfigGet, ConfigSet, CosmicConfigEntry},
+     cosmic_theme, executor,
+     iced::{
+         self, Alignment, Color, Event, Length, Limits, Padding, Subscription,
+@@ -52,6 +52,8 @@ use config::{
+ };
+ mod config;
+ mod mouse_reporter;
++mod seda;
++mod seda_vue;
+ 
+ use icon_cache::IconCache;
+ mod icon_cache;
+@@ -63,7 +65,6 @@ mod shortcuts;
+ 
+ mod localize;
+ 
+-use menu::menu_bar;
+ mod menu;
+ 
+ use terminal::{Terminal, TerminalPaneGrid, TerminalScroll};
+@@ -100,6 +101,8 @@ fn main() -> Result<(), Box<dyn Error>> {
+     let mut shell_args = Vec::new();
+     let mut daemonize = std::io::stdin().is_terminal();
+     let mut working_directory = None;
++    // Seda : le Rideau, et la fenêtre ordinaire même s'il est choisi.
++    let (mut rideau, mut fenetre, mut reglages) = (false, false, false);
+     // Parse the arguments using clap_lex
+     while let Some(arg) = raw_args.next_os(&mut cursor) {
+         match arg.to_str() {
+@@ -122,6 +125,9 @@ fn main() -> Result<(), Box<dyn Error>> {
+                     process::exit(1);
+                 }
+             }
++            Some("--rideau") => rideau = true,
++            Some("--fenetre") => fenetre = true,
++            Some("--reglages") => reglages = true,
+             Some("--no-daemon") => {
+                 daemonize = false;
+             }
+@@ -144,6 +150,17 @@ fn main() -> Result<(), Box<dyn Error>> {
+         }
+     }
+ 
++    // Sans rien de particulier à ouvrir, le style Rideau fait descendre le Rideau.
++    let choisi = || {
++        cosmic_config::Config::new(App::APP_ID, CONFIG_VERSION)
++            .and_then(|c| c.get::<seda::Style>("seda_style"))
++            .is_ok_and(|s| s == seda::Style::Rideau)
++    };
++    rideau |= !fenetre && working_directory.is_none() && shell_program_opt.is_none() && choisi();
++    if rideau && seda_vue::appeler() {
++        return Ok(());
++    }
++
+     // Platform-specific daemonization logic
+ 
+     #[cfg(all(unix, not(target_os = "redox")))]
+@@ -158,6 +175,10 @@ fn main() -> Result<(), Box<dyn Error>> {
+         }
+     }
+ 
++    if rideau && !seda_vue::prendre_place() {
++        return Ok(());
++    }
++
+     localize::localize();
+ 
+     let (config_handler, config) = match cosmic_config::Config::new(App::APP_ID, CONFIG_VERSION) {
+@@ -196,6 +217,7 @@ fn main() -> Result<(), Box<dyn Error>> {
+     // Override TERM for better compatibility
+     unsafe {
+         env::set_var("TERM", "xterm-256color");
++        env::set_var(seda::VARIABLE, "1");
+     }
+ 
+     // Set settings
+@@ -203,6 +225,10 @@ fn main() -> Result<(), Box<dyn Error>> {
+     settings = settings.theme(config.app_theme.theme());
+     settings = settings.size_limits(Limits::NONE.min_width(360.0).min_height(180.0));
+ 
++    if rideau {
++        settings = settings.no_main_window(true).exit_on_close(false);
++    }
++
+     // Flags
+     let flags = Flags {
+         config_handler,
+@@ -210,6 +236,8 @@ fn main() -> Result<(), Box<dyn Error>> {
+         shortcuts_config,
+         startup_options,
+         term_config,
++        rideau,
++        reglages,
+     };
+ 
+     // Run the cosmic app
+@@ -238,6 +266,8 @@ pub struct Flags {
+     shortcuts_config: shortcuts::ShortcutsConfig,
+     startup_options: Option<tty::Options>,
+     term_config: term::Config,
++    rideau: bool,
++    reglages: bool,
+ }
+ 
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+@@ -457,6 +487,7 @@ pub enum Message {
+     UseBrightBold(bool),
+     WindowClose,
+     WindowNew,
++    Seda(seda_vue::Ordre),
+     WindowFocused,
+     WindowUnfocused,
+     ZoomIn,
+@@ -532,6 +563,7 @@ pub struct App {
+     shortcut_search_regex: Option<regex::Regex>,
+     shortcut_search_value: String,
+     modifiers: Modifiers,
++    rideau: Option<seda_vue::Rideau>,
+     #[cfg(feature = "password_manager")]
+     password_mgr: password_manager::PasswordManager,
+ }
+@@ -698,7 +730,7 @@ impl App {
+         }
+ 
+         // Set headerbar state
+-        self.core.window.show_headerbar = self.config.show_headerbar;
++        self.core.window.show_headerbar = false;
+ 
+         // Update application theme
+         cosmic::command::set_theme(theme)
+@@ -1696,6 +1728,177 @@ impl App {
+         }
+         self.update_title(Some(pane))
+     }
++
++    /// Les terminaux, avec leurs divisions.
++    fn grille(&self) -> Element<'_, Message> {
++        let t = self.core().system_theme();
++        let cosmic = t.cosmic();
++        let cosmic_theme::Spacing {
++            space_xxxs,
++            space_xxs,
++            ..
++        } = cosmic.spacing;
++
++        let show_pane_borders =
++            self.pane_model.panes.panes.len() > 1;
++        let pane_corner_radius: iced::border::Radius = {
++            let pad = f32::from(space_xxxs) / 2.0;
++            cosmic
++                .radius_s()
++                .map(|r| if r > 0.0 { r + pad } else { 0.0 })
++                .into()
++        };
++        let pane_grid = PaneGrid::new(&self.pane_model.panes, |pane, tab_model, _is_maximized| {
++            let mut tab_column = widget::column::with_capacity(1);
++
++            let style = self.style_seda();
++
++            let entity = tab_model.active();
++            let entity_middle_click = tab_model.active();
++            let terminal_id = self
++                .terminal_ids
++                .get(&pane)
++                .cloned()
++                .unwrap_or_else(widget::Id::unique);
++            if let Some(terminal) = tab_model.data::<Mutex<Terminal>>(entity) {
++                let mut terminal_box = terminal_box(terminal, &self.key_binds)
++                    .id(terminal_id)
++                    .disabled(self.core.window.show_context)
++                    .on_context_menu(move |menu_state| Message::TabContextMenu(pane, menu_state))
++                    .on_middle_click(move || Message::MiddleClick(pane, Some(entity_middle_click)))
++                    .on_open_hyperlink(Some(Box::new(Message::LaunchUrl)))
++                    .on_window_focused(|| Message::WindowFocused)
++                    .on_window_unfocused(|| Message::WindowUnfocused)
++                    // Seda : le fond est peint une seule fois, derrière tout.
++                    .opacity(0.0)
++                    .padding(style.marges(show_pane_borders))
++                    .fil(style == seda::Style::Fil)
++                    .sharp_corners(self.core.window.sharp_corners)
++                    .show_headerbar(self.config.show_headerbar)
++                    .pane_border_radius(show_pane_borders.then_some(pane_corner_radius))
++                    .border(pane_border(cosmic, t.transparent, show_pane_borders));
++
++                if self.config.focus_follow_mouse {
++                    terminal_box = terminal_box.on_mouse_enter(move || Message::MouseEnter(pane));
++                }
++
++                // The terminal records what was under the right press; the widget opens the
++                // menu on release, so build it from that state
++                let context_link = terminal
++                    .lock()
++                    .unwrap()
++                    .context_menu
++                    .as_ref()
++                    .map(|menu_state| menu_state.link.clone());
++                if context_link.is_some() {
++                    terminal_box = terminal_box.context_menu_open(true);
++                }
++                let mut context_menu = widget::context_menu(
++                    terminal_box,
++                    context_link.map(|link| {
++                        menu::context_menu(&self.config, &self.key_binds, entity, link)
++                    }),
++                )
++                .item_width(widget::menu::ItemWidth::Uniform(360))
++                .on_close(Message::TabContextMenu(pane, None))
++                .on_surface_action(Message::Surface);
++                if let Some(window_id) = self.fenetre_seda() {
++                    context_menu = context_menu.window_id(window_id);
++                }
++                tab_column = tab_column.push(context_menu);
++            }
++
++            //Only draw find in the currently focused pane
++            if self.find && pane == self.pane_model.focused() {
++                let find_input = widget::text_input::text_input(
++                    fl!("find-placeholder"),
++                    &self.find_search_value,
++                )
++                .id(self.find_search_id.clone())
++                .on_input(Message::FindSearchValueChanged)
++                // This is inverted for ease of use, usually in terminals you want to search
++                // upwards, which is FindPrevious
++                .on_submit(|_| {
++                    if self.modifiers.contains(Modifiers::SHIFT) {
++                        Message::FindNext
++                    } else {
++                        Message::FindPrevious
++                    }
++                })
++                .width(Length::Fixed(320.0))
++                .trailing_icon(
++                    button::custom(icon_cache_get("edit-clear-symbolic", 16))
++                        .on_press(Message::FindSearchValueChanged(String::new()))
++                        .class(style::Button::Icon)
++                        .into(),
++                );
++                let find_widget = widget::row::with_children(vec![
++                    find_input.into(),
++                    widget::tooltip(
++                        button::custom(icon_cache_get("go-up-symbolic", 16))
++                            .on_press(Message::FindPrevious)
++                            .padding(space_xxs)
++                            .class(style::Button::Icon),
++                        widget::text::body(fl!("find-previous")),
++                        widget::tooltip::Position::Top,
++                    )
++                    .into(),
++                    widget::tooltip(
++                        button::custom(icon_cache_get("go-down-symbolic", 16))
++                            .on_press(Message::FindNext)
++                            .padding(space_xxs)
++                            .class(style::Button::Icon),
++                        widget::text::body(fl!("find-next")),
++                        widget::tooltip::Position::Top,
++                    )
++                    .into(),
++                    widget::space::horizontal().into(),
++                    button::custom(icon_cache_get("window-close-symbolic", 16))
++                        .on_press(Message::Find(false))
++                        .padding(space_xxs)
++                        .class(style::Button::Icon)
++                        .into(),
++                ])
++                .align_y(Alignment::Center)
++                .padding(space_xxs)
++                .spacing(space_xxs);
++
++                tab_column = tab_column
++                    .push(widget::layer_container(find_widget).layer(cosmic_theme::Layer::Primary));
++            } else {
++                // TODO
++            }
++
++            DndDestination::for_data::<DndDrop>(tab_column, move |data, action| {
++                if let Some(data) = data {
++                    if action == DndAction::Move {
++                        Message::Drop(Some((pane, entity, data)))
++                    } else {
++                        log::warn!("unsuppported action: {:?}", action);
++                        Message::Drop(None)
++                    }
++                } else {
++                    Message::Drop(None)
++                }
++            })
++            .apply(pane_grid::Content::new)
++        })
++        .width(Length::Fill)
++        .height(Length::Fill)
++        .on_click(Message::PaneClicked)
++        .on_resize(space_xxs, Message::PaneResized)
++        .on_drag(Message::PaneDragged);
++
++        //TODO: apply window border radius xs at bottom of window
++        if show_pane_borders {
++            // Each pane draws its own border stroke. Painting a filled
++            // container behind the grid instead would stack its alpha with the
++            // translucent panes and wash out the blurred backdrop.
++            pane_grid.spacing(space_xxxs).into()
++        } else {
++            pane_grid.into()
++        }
++    }
+ }
+ 
+ /// Implement [`Application`] to integrate with COSMIC.
+@@ -1723,7 +1926,8 @@ impl Application for App {
+     /// Creates the application, and optionally emits command on initialize.
+     fn init(mut core: Core, flags: Self::Flags) -> (Self, Task<Self::Message>) {
+         core.window.content_container = false;
+-        core.window.show_headerbar = flags.config.show_headerbar;
++        // Seda : l'en-tête est dessiné par seda_vue.
++        core.window.show_headerbar = false;
+ 
+         // Update font name from config
+         {
+@@ -1889,12 +2093,17 @@ impl Application for App {
+             shortcut_search_regex: None,
+             shortcut_search_value: String::new(),
+             modifiers: Modifiers::empty(),
++            rideau: flags.rideau.then(seda_vue::Rideau::new),
+             #[cfg(feature = "password_manager")]
+             password_mgr: Default::default(),
+         };
+ 
+         app.set_curr_font_weights_and_stretches();
+-        let command = Task::batch([app.update_config(), app.update_title(None)]);
++        app.core.window.show_context = flags.reglages;
++        let mut command = Task::batch([app.update_config(), app.update_title(None)]);
++        if flags.rideau {
++            command = command.chain(app.ordre_seda(seda_vue::Ordre::Basculer));
++        }
+ 
+         (app, command)
+     }
+@@ -2868,6 +3077,9 @@ impl Application for App {
+                             if let Some(window_id) = self.core.main_window_id() {
+                                 return window::close(window_id);
+                             }
++                            if self.rideau.is_some() {
++                                return iced::exit();
++                            }
+                         }
+                     }
+                 }
+@@ -3067,11 +3279,12 @@ impl Application for App {
+                             terminal.input_no_scroll(text.into_bytes());
+                         }
+                     }
+-                    TermEvent::Title(title) => {
++                    TermEvent::Title(mut title) => {
+                         if let Some(tab_model) = self.pane_model.panes.get_mut(pane) {
+                             let has_override =
+                                 if let Some(terminal) = tab_model.data::<Mutex<Terminal>>(entity) {
+-                                    let terminal = terminal.lock().unwrap();
++                                    let mut terminal = terminal.lock().unwrap();
++                                    title = Self::titre_seda(&mut terminal, title);
+                                     terminal.tab_title_override.is_some()
+                                 } else {
+                                     false
+@@ -3124,6 +3337,10 @@ impl Application for App {
+                 // Spawn first tab
+                 return self.update(Message::TabNew);
+             }
++            Message::ToggleContextPage(_) if self.rideau.is_some() => {
++                Self::ouvrir_fenetre(true);
++                return self.ordre_seda(seda_vue::Ordre::Basculer);
++            }
+             Message::ToggleContextPage(context_page) => {
+                 if self.context_page == context_page {
+                     self.core.window.show_context = !self.core.window.show_context;
+@@ -3189,6 +3406,9 @@ impl Application for App {
+                 config_set!(default_profile, default.then_some(profile_id));
+             }
+             Message::WindowClose => {
++                if self.rideau.is_some() {
++                    return self.ordre_seda(seda_vue::Ordre::Basculer);
++                }
+                 if let Some(window_id) = self.core.main_window_id() {
+                     return window::close(window_id);
+                 }
+@@ -3196,6 +3416,7 @@ impl Application for App {
+             Message::WindowNew => match env::current_exe() {
+                 Ok(exe) => {
+                     let mut command = process::Command::new(&exe);
++                    command.arg("--fenetre");
+                     if self.config.tab_new_inherit_working_directory
+                         && let Some(dir) = self.active_terminal_working_directory()
+                     {
+@@ -3213,6 +3434,7 @@ impl Application for App {
+                     log::error!("failed to get current executable path: {}", err);
+                 }
+             },
++            Message::Seda(ordre) => return self.ordre_seda(ordre),
+             Message::WindowFocused => {
+                 if !self.core.window.show_context {
+                     self.pane_model.update_terminal_focus();
+@@ -3322,21 +3544,10 @@ impl Application for App {
+         )
+     }
+ 
+-    fn header_start(&self) -> Vec<Element<'_, Self::Message>> {
+-        vec![menu_bar(&self.core, &self.config, &self.key_binds)]
+-    }
+-
+-    fn header_end(&self) -> Vec<Element<'_, Self::Message>> {
+-        vec![
+-            widget::button::custom(icon_cache_get("list-add-symbolic", 16))
+-                .on_press(Message::TabNew)
+-                .padding(8)
+-                .class(style::Button::Icon)
+-                .into(),
+-        ]
+-    }
+-
+     fn view_window(&self, window_id: window::Id) -> Element<'_, Message> {
++        if self.rideau.as_ref().is_some_and(|r| r.id() == Some(window_id)) {
++            return self.vue_rideau();
++        }
+         match &self.dialog_opt {
+             Some(dialog) => dialog.view(window_id),
+             None => widget::text("Unknown window ID").into(),
+@@ -3345,202 +3556,7 @@ impl Application for App {
+ 
+     /// Creates a view after each update.
+     fn view(&self) -> Element<'_, Self::Message> {
+-        let t = self.core().system_theme();
+-        let cosmic = t.cosmic();
+-        let cosmic_theme::Spacing {
+-            space_xxxs,
+-            space_xxs,
+-            ..
+-        } = cosmic.spacing;
+-
+-        let show_pane_borders =
+-            self.config.show_pane_borders && self.pane_model.panes.panes.len() > 1;
+-        let pane_corner_radius: iced::border::Radius = {
+-            let pad = f32::from(space_xxxs) / 2.0;
+-            cosmic
+-                .radius_s()
+-                .map(|r| if r > 0.0 { r + pad } else { 0.0 })
+-                .into()
+-        };
+-        let pane_grid = PaneGrid::new(&self.pane_model.panes, |pane, tab_model, _is_maximized| {
+-            let mut tab_column = widget::column::with_capacity(1);
+-
+-            if tab_model.iter().count() > 1 {
+-                tab_column = tab_column.push(
+-                    widget::container(
+-                        widget::tab_bar::horizontal(tab_model)
+-                            .enable_tab_drag(String::from("x-cosmic-term/tab"))
+-                            .on_reorder(move |event| Message::ReorderTab(pane, event))
+-                            .tab_drag_threshold(25.)
+-                            .button_height(32)
+-                            .button_spacing(space_xxs)
+-                            .on_activate(Message::TabActivate)
+-                            .on_close(|entity| Message::TabClose(Some(entity))),
+-                    )
+-                    .class(style::Container::Custom(Box::new(|theme| {
+-                        let cosmic = theme.cosmic();
+-                        cosmic::iced::widget::container::Style {
+-                            icon_color: Some(Color::from(cosmic.background(theme.transparent).on)),
+-                            text_color: Some(Color::from(cosmic.background(theme.transparent).on)),
+-                            background: Some(iced::Background::Color(
+-                                cosmic.background(theme.transparent).base.into(),
+-                            )),
+-                            border: iced::Border::default(),
+-                            shadow: iced::Shadow::default(),
+-                            snap: true,
+-                        }
+-                    })))
+-                    .width(Length::Fill),
+-                );
+-            }
+-
+-            let entity = tab_model.active();
+-            let entity_middle_click = tab_model.active();
+-            let terminal_id = self
+-                .terminal_ids
+-                .get(&pane)
+-                .cloned()
+-                .unwrap_or_else(widget::Id::unique);
+-            if let Some(terminal) = tab_model.data::<Mutex<Terminal>>(entity) {
+-                let mut terminal_box = terminal_box(terminal, &self.key_binds)
+-                    .id(terminal_id)
+-                    .disabled(self.core.window.show_context)
+-                    .on_context_menu(move |menu_state| Message::TabContextMenu(pane, menu_state))
+-                    .on_middle_click(move || Message::MiddleClick(pane, Some(entity_middle_click)))
+-                    .on_open_hyperlink(Some(Box::new(Message::LaunchUrl)))
+-                    .on_window_focused(|| Message::WindowFocused)
+-                    .on_window_unfocused(|| Message::WindowUnfocused)
+-                    .opacity(if t.transparent {
+-                        t.cosmic().alpha_map.blurred_alpha(t.cosmic().frosted)
+-                    } else {
+-                        self.config.opacity_ratio()
+-                    })
+-                    .padding(space_xxs)
+-                    .sharp_corners(self.core.window.sharp_corners)
+-                    .show_headerbar(self.config.show_headerbar)
+-                    .pane_border_radius(show_pane_borders.then_some(pane_corner_radius))
+-                    .border(pane_border(cosmic, t.transparent, show_pane_borders));
+-
+-                if self.config.focus_follow_mouse {
+-                    terminal_box = terminal_box.on_mouse_enter(move || Message::MouseEnter(pane));
+-                }
+-
+-                // The terminal records what was under the right press; the widget opens the
+-                // menu on release, so build it from that state
+-                let context_link = terminal
+-                    .lock()
+-                    .unwrap()
+-                    .context_menu
+-                    .as_ref()
+-                    .map(|menu_state| menu_state.link.clone());
+-                if context_link.is_some() {
+-                    terminal_box = terminal_box.context_menu_open(true);
+-                }
+-                let mut context_menu = widget::context_menu(
+-                    terminal_box,
+-                    context_link.map(|link| {
+-                        menu::context_menu(&self.config, &self.key_binds, entity, link)
+-                    }),
+-                )
+-                .item_width(widget::menu::ItemWidth::Uniform(360))
+-                .on_close(Message::TabContextMenu(pane, None))
+-                .on_surface_action(Message::Surface);
+-                if let Some(window_id) = self.core.main_window_id() {
+-                    context_menu = context_menu.window_id(window_id);
+-                }
+-                tab_column = tab_column.push(context_menu);
+-            }
+-
+-            //Only draw find in the currently focused pane
+-            if self.find && pane == self.pane_model.focused() {
+-                let find_input = widget::text_input::text_input(
+-                    fl!("find-placeholder"),
+-                    &self.find_search_value,
+-                )
+-                .id(self.find_search_id.clone())
+-                .on_input(Message::FindSearchValueChanged)
+-                // This is inverted for ease of use, usually in terminals you want to search
+-                // upwards, which is FindPrevious
+-                .on_submit(|_| {
+-                    if self.modifiers.contains(Modifiers::SHIFT) {
+-                        Message::FindNext
+-                    } else {
+-                        Message::FindPrevious
+-                    }
+-                })
+-                .width(Length::Fixed(320.0))
+-                .trailing_icon(
+-                    button::custom(icon_cache_get("edit-clear-symbolic", 16))
+-                        .on_press(Message::FindSearchValueChanged(String::new()))
+-                        .class(style::Button::Icon)
+-                        .into(),
+-                );
+-                let find_widget = widget::row::with_children(vec![
+-                    find_input.into(),
+-                    widget::tooltip(
+-                        button::custom(icon_cache_get("go-up-symbolic", 16))
+-                            .on_press(Message::FindPrevious)
+-                            .padding(space_xxs)
+-                            .class(style::Button::Icon),
+-                        widget::text::body(fl!("find-previous")),
+-                        widget::tooltip::Position::Top,
+-                    )
+-                    .into(),
+-                    widget::tooltip(
+-                        button::custom(icon_cache_get("go-down-symbolic", 16))
+-                            .on_press(Message::FindNext)
+-                            .padding(space_xxs)
+-                            .class(style::Button::Icon),
+-                        widget::text::body(fl!("find-next")),
+-                        widget::tooltip::Position::Top,
+-                    )
+-                    .into(),
+-                    widget::space::horizontal().into(),
+-                    button::custom(icon_cache_get("window-close-symbolic", 16))
+-                        .on_press(Message::Find(false))
+-                        .padding(space_xxs)
+-                        .class(style::Button::Icon)
+-                        .into(),
+-                ])
+-                .align_y(Alignment::Center)
+-                .padding(space_xxs)
+-                .spacing(space_xxs);
+-
+-                tab_column = tab_column
+-                    .push(widget::layer_container(find_widget).layer(cosmic_theme::Layer::Primary));
+-            } else {
+-                // TODO
+-            }
+-
+-            DndDestination::for_data::<DndDrop>(tab_column, move |data, action| {
+-                if let Some(data) = data {
+-                    if action == DndAction::Move {
+-                        Message::Drop(Some((pane, entity, data)))
+-                    } else {
+-                        log::warn!("unsuppported action: {:?}", action);
+-                        Message::Drop(None)
+-                    }
+-                } else {
+-                    Message::Drop(None)
+-                }
+-            })
+-            .apply(pane_grid::Content::new)
+-        })
+-        .width(Length::Fill)
+-        .height(Length::Fill)
+-        .on_click(Message::PaneClicked)
+-        .on_resize(space_xxs, Message::PaneResized)
+-        .on_drag(Message::PaneDragged);
+-
+-        //TODO: apply window border radius xs at bottom of window
+-        if show_pane_borders {
+-            // Each pane draws its own border stroke. Painting a filled
+-            // container behind the grid instead would stack its alpha with the
+-            // translucent panes and wash out the blurred backdrop.
+-            pane_grid.spacing(space_xxxs).into()
+-        } else {
+-            pane_grid.into()
+-        }
++        self.habiller(self.grille())
+     }
+ 
+     fn system_theme_update(
+@@ -3556,6 +3572,7 @@ impl Application for App {
+         struct TerminalEventSubscription;
+ 
+         Subscription::batch([
++            self.abonnements_seda(),
+             event::listen_with(|event, _status, _window_id| match event {
+                 Event::Keyboard(KeyEvent::KeyPressed {
+                     key,
+diff --git a/src/menu.rs b/src/menu.rs
+index 09087d1..13859e1 100644
+--- a/src/menu.rs
++++ b/src/menu.rs
+@@ -11,16 +11,13 @@ use cosmic::{
+     widget::{
+         self,
+         menu::{ItemHeight, ItemWidth},
+-        responsive_menu_bar, segmented_button,
++        segmented_button,
+     },
+ };
+-use std::{collections::HashMap, sync::LazyLock};
++use std::collections::HashMap;
+ 
+ use crate::{Action, ColorSchemeId, ColorSchemeKind, Config, Message, fl};
+ 
+-static MENU_ID: LazyLock<cosmic::widget::Id> =
+-    LazyLock::new(|| cosmic::widget::Id::new("responsive-menu"));
+-
+ /// What the terminal found under the right-click
+ #[derive(Debug, Clone)]
+ pub struct MenuState {
+@@ -135,10 +132,12 @@ pub fn color_scheme_menu<'a>(
+         .into()
+ }
+ 
+-pub fn menu_bar<'a>(
++/// Seda : les mêmes menus, rangés sous un seul bouton.
++pub fn menu_reduit<'a>(
+     core: &Core,
+     config: &Config,
+     key_binds: &HashMap<KeyBind, Action>,
++    couleur: cosmic::iced::Color,
+ ) -> Element<'a, Message> {
+     let mut profile_items = Vec::with_capacity(config.profiles.len());
+     for (name, id) in config.profile_names() {
+@@ -149,16 +148,7 @@ pub fn menu_bar<'a>(
+ 
+     let color_scheme_kind = config.color_scheme_kind(core.system_theme());
+ 
+-    responsive_menu_bar()
+-        .item_height(ItemHeight::Dynamic(40))
+-        .item_width(ItemWidth::Uniform(320))
+-        .spacing(4.0)
+-        .into_element(
+-            core,
+-            key_binds,
+-            MENU_ID.clone(),
+-            Message::Surface,
+-            vec![
++    let menus = vec![
+                 (
+                     fl!("file"),
+                     vec![
+@@ -231,6 +221,19 @@ pub fn menu_bar<'a>(
+                         MenuItem::Button(fl!("menu-about"), None, Action::About),
+                     ],
+                 ),
+-            ],
+-        )
++            ];
++    let items = menus.into_iter().map(|(nom, items)| MenuItem::Folder(nom, items)).collect();
++    widget::menu::bar(vec![widget::menu::Tree::with_children(
++        Element::from(
++            widget::button::icon(widget::icon::from_name("open-menu-symbolic"))
++                .padding(7)
++                .class(crate::seda_vue::bouton(couleur)),
++        ),
++        widget::menu::items(key_binds, items),
++    )])
++    .item_height(ItemHeight::Dynamic(40))
++    .item_width(ItemWidth::Uniform(320))
++    .on_surface_action(Message::Surface)
++    .window_id_maybe(core.main_window_id())
++    .into()
+ }
+diff --git a/src/seda.rs b/src/seda.rs
+new file mode 100644
+index 0000000..904fd64
+--- /dev/null
++++ b/src/seda.rs
+@@ -0,0 +1,518 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Les trois styles du terminal de Seda : Voile, Fil et Rideau.
++//!
++//! Le terminal ne devine rien : c'est le shell (`/etc/seda/zshrc`) qui signale chaque
++//! commande, par deux moyens déjà prévus dans tous les terminaux.
++//!
++//! - Une **marque** dans la grille : une case vide, sur la ligne au-dessus de chaque
++//!   invite, porte un lien `seda:état;durée;numéro`. Elle défile et se replie avec le
++//!   texte, donc il suffit de regarder la première colonne des lignes visibles.
++//! - Un **titre** de fenêtre `seda;…` : le dossier, la branche Git et le résultat.
++//!
++//! Tout programme peut écrire ces séquences. Elles ne servent donc qu'à dessiner.
++
++use alacritty_terminal::{
++    Term,
++    event::EventListener,
++    grid::Dimensions,
++    index::{Column, Line},
++    vte::ansi::NamedColor,
++};
++use cosmic::{
++    Renderer,
++    iced::{
++        Border, Color, Padding, Point, Rectangle, Size, Vector,
++        alignment::Vertical,
++        core::{
++            renderer::{Quad, Renderer as _},
++            text::{self, Renderer as _},
++        },
++    },
++};
++use serde::{Deserialize, Serialize};
++use std::{collections::VecDeque, f32::consts::TAU, time::Instant};
++
++use crate::terminal::Terminal;
++
++/// Début du lien qui sert de marque.
++pub const LIEN: &str = "seda:";
++/// Variable qui dit au shell que ce terminal comprend les marques.
++pub const VARIABLE: &str = "SEDA_TERMINAL";
++/// Au-delà, on renonce à chercher la marque suivante sous l'écran.
++const PORTEE: usize = 5_000;
++/// Commandes gardées pour le Rideau.
++const MEMOIRE: usize = 5;
++/// Lisibilité du passé : assez discret pour s'effacer, assez clair pour se relire.
++const PASSE: f32 = 0.72;
++
++#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
++pub enum Style {
++    /// Presque rien autour du texte ; les anciennes commandes s'estompent.
++    #[default]
++    Voile,
++    /// Un fil relie les commandes, un point par commande.
++    Fil,
++    /// Descend du haut de l'écran.
++    Rideau,
++}
++
++impl Style {
++    /// Place laissée autour du texte. Un peu plus en haut quand la fenêtre est divisée.
++    pub fn marges(self, divisee: bool) -> Padding {
++        let mut m = match self {
++            Self::Voile => Padding { top: 2.0, right: 14.0, bottom: 4.0, left: 24.0 },
++            Self::Fil => Padding { top: 2.0, right: 14.0, bottom: 12.0, left: 46.0 },
++            Self::Rideau => Padding { top: 14.0, right: 14.0, bottom: 4.0, left: 34.0 },
++        };
++        if divisee {
++            m.top = m.top.max(10.0);
++        }
++        m
++    }
++}
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum Etat {
++    /// Entrée tapée sur une ligne vide.
++    Vide,
++    Reussi,
++    Erreur(u8),
++    /// En train d'être tapée, ou en cours.
++    Courant,
++}
++
++/// Ce que dit la marque posée au-dessus d'une invite : le sort de la commande d'avant.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++struct Marque {
++    avant: Etat,
++    duree: u32,
++}
++
++impl Marque {
++    fn lire(lien: &str) -> Option<Self> {
++        let mut m = lien.strip_prefix(LIEN)?.split(';');
++        let avant = etat(m.next()?)?;
++        let duree = m.next()?.parse().ok()?;
++        Some(Self { avant, duree })
++    }
++}
++
++fn etat(t: &str) -> Option<Etat> {
++    match t {
++        "" => Some(Etat::Vide),
++        "0" => Some(Etat::Reussi),
++        _ => t.parse().ok().map(Etat::Erreur),
++    }
++}
++
++/// Une commande visible à l'écran.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub struct Bloc {
++    /// Ligne de la commande. Négative si elle est au-dessus de l'écran.
++    pub ligne: i32,
++    pub etat: Etat,
++    pub duree: u32,
++    /// Combien de commandes ont suivi.
++    pub age: usize,
++}
++
++/// Commandes visibles, de haut en bas.
++#[derive(Clone, Debug, Default, Eq, PartialEq)]
++pub struct Blocs {
++    pub liste: Vec<Bloc>,
++    /// Numéro de la première ligne visible depuis le début de l'historique.
++    pub base: usize,
++}
++
++impl Blocs {
++    pub fn lire<T: EventListener>(term: &Term<T>) -> Self {
++        let grille = term.grid();
++        let lignes = grille.screen_lines();
++        let decalage = grille.display_offset();
++        let marque = |l: Line| {
++            grille[l][Column(0)].hyperlink().and_then(|h| Marque::lire(h.uri()))
++        };
++        // Sous l'écran, deux marques suffisent : la suite ne change plus rien au dessin.
++        let dessous: Vec<Marque> = (0..decalage.min(PORTEE))
++            .filter_map(|i| marque(Line(i as i32 + lignes as i32 - decalage as i32)))
++            .take(2)
++            .collect();
++        let visibles: Vec<(i32, Marque)> = (0..lignes as i32)
++            .filter_map(|i| marque(Line(i - decalage as i32)).map(|m| (i, m)))
++            .collect();
++        Self {
++            liste: relier(&visibles, &dessous),
++            base: grille.history_size() - decalage,
++        }
++    }
++
++    /// Transparence du texte d'une ligne dans le style Voile.
++    pub fn eclat(&self, ligne: i32) -> f32 {
++        let suivant = self.liste.partition_point(|b| b.ligne <= ligne);
++        let Some(b) = suivant.checked_sub(1).map(|i| &self.liste[i]) else { return 1.0 };
++        // Une commande ratée se retrouve toujours d'un coup d'œil.
++        let ratee = matches!(b.etat, Etat::Erreur(_)) && b.ligne == ligne;
++        if b.age >= 2 && !ratee { PASSE } else { 1.0 }
++    }
++}
++
++/// Chaque marque donne le sort de la commande qui la précède.
++fn relier(visibles: &[(i32, Marque)], dessous: &[Marque]) -> Vec<Bloc> {
++    let mut suite: Vec<(Option<i32>, Marque)> = visibles.iter().map(|&(l, m)| (Some(l), m)).collect();
++    suite.extend(dessous.iter().map(|&m| (None, m)));
++    let Some(&(_, premiere)) = suite.first() else { return Vec::new() };
++    // La commande dont on ne voit que la fin, en haut de l'écran.
++    let mut blocs = vec![Bloc {
++        ligne: i32::MIN,
++        etat: premiere.avant,
++        duree: premiere.duree,
++        age: suite.len(),
++    }];
++    for (i, (ligne, _)) in suite.iter().enumerate() {
++        let Some(ligne) = ligne else { break };
++        let (etat, duree) = suite.get(i + 1).map_or((Etat::Courant, 0), |(_, m)| (m.avant, m.duree));
++        blocs.push(Bloc { ligne: ligne + 1, etat, duree, age: suite.len() - 1 - i });
++    }
++    blocs
++}
++
++/// Une commande terminée.
++#[derive(Clone, Debug, Eq, PartialEq)]
++pub struct Passee {
++    pub commande: String,
++    pub etat: Etat,
++    pub duree: u32,
++}
++
++/// Ce que le shell raconte par le titre de la fenêtre.
++#[derive(Debug, Default)]
++pub struct Suivi {
++    pub dossier: String,
++    pub branche: String,
++    pub derniere: Option<(Etat, u32)>,
++    pub en_cours: Option<(String, Instant)>,
++    pub passees: VecDeque<Passee>,
++}
++
++impl Suivi {
++    /// Lit un titre. Rend le titre à afficher, ou rien si ce n'est pas le nôtre.
++    pub fn titre(&mut self, titre: &str) -> Option<String> {
++        let mut m = titre.strip_prefix("seda;")?.splitn(2, ';');
++        let reste = |m: &mut std::str::SplitN<'_, char>| propre(m.next().unwrap_or_default());
++        match m.next()? {
++            // Une commande démarre.
++            "D" => {
++                self.en_cours = Some((reste(&mut m), Instant::now()));
++            }
++            // Une invite s'affiche : état ; durée ; branche ; dossier.
++            "F" => {
++                let texte = m.next().unwrap_or_default();
++                let mut f = texte.splitn(4, ';');
++                let etat = etat(f.next()?)?;
++                let duree = f.next()?.parse().ok()?;
++                self.branche = propre(f.next()?);
++                self.dossier = propre(f.next()?);
++                let finie = self.en_cours.take();
++                if etat != Etat::Vide {
++                    self.derniere = Some((etat, duree));
++                    if let Some((commande, _)) = finie {
++                        self.passees.truncate(MEMOIRE - 1);
++                        self.passees.push_front(Passee { commande, etat, duree });
++                    }
++                }
++            }
++            _ => return None,
++        }
++        Some(self.dossier.clone())
++    }
++
++    /// Dernier dossier du chemin : « ~/Projets/seda-os » donne « seda-os ».
++    pub fn nom_du_dossier(&self) -> &str {
++        match self.dossier.rsplit_once('/') {
++            Some((_, nom)) if !nom.is_empty() => nom,
++            _ => &self.dossier,
++        }
++    }
++}
++
++/// Sans caractère de contrôle, et sans longueur démesurée.
++fn propre(t: &str) -> String {
++    t.chars().filter(|c| !c.is_control()).take(200).collect()
++}
++
++/// « 31 s », « 4 min 02 s » ou « 1 h 05 ». Rien en dessous de deux secondes.
++pub fn duree(s: u32) -> Option<String> {
++    match s {
++        0..2 => None,
++        2..60 => Some(format!("{s} s")),
++        60..3600 => Some(format!("{} min {:02} s", s / 60, s % 60)),
++        _ => Some(format!("{} h {:02}", s / 3600, s % 3600 / 60)),
++    }
++}
++
++/// Écart du fil à la verticale : une onde douce, attachée au texte pour défiler avec lui.
++fn onde(y: f32, hauteur: f32) -> f32 {
++    2.5 * (y / (11.0 * hauteur) * TAU).sin()
++}
++
++/// Dessine le fil dans la marge de gauche.
++pub fn tracer_fil(
++    renderer: &mut Renderer,
++    terminal: &Terminal,
++    cadre: Rectangle,
++    texte: Rectangle,
++    accent: Color,
++    discret: Color,
++) {
++    /// Un segment tous les deux pixels : lisse à l'œil, léger à dessiner.
++    const PAS: f32 = 2.0;
++    const TRAIT: f32 = 1.5;
++    let blocs = &terminal.blocs;
++    let Some(dernier) = blocs.liste.last() else { return };
++    let h = terminal.size().cell_height;
++    let axe = cadre.x + 24.0;
++    let origine = (blocs.base % 11_000) as f32 * h;
++    let x = |y: f32| axe + onde(origine + y, h);
++    // Le fil s'arrête sur la commande en cours.
++    let fin = if dernier.etat == Etat::Courant && dernier.ligne != i32::MIN {
++        (dernier.ligne as f32 + 0.5) * h
++    } else {
++        cadre.y + cadre.height - texte.y
++    };
++    let haut = cadre.y - texte.y;
++    let mut y = haut;
++    while y < fin {
++        renderer.fill_quad(
++            Quad {
++                bounds: Rectangle::new(
++                    Point::new(x(y) - TRAIT / 2.0, texte.y + y),
++                    Size::new(TRAIT, PAS.min(fin - y)),
++                ),
++                snap: false,
++                ..Quad::default()
++            },
++            // Il sort doucement du bord.
++            Color { a: 0.8 * ((y - haut) / 28.0).min(1.0), ..accent },
++        );
++        y += PAS;
++    }
++    let rouge = terminal.effective_color(NamedColor::BrightRed as usize);
++    let rouge = Color::from_rgb8(rouge.r, rouge.g, rouge.b);
++    for b in blocs.liste.iter().filter(|b| b.ligne >= 0) {
++        let y = (b.ligne as f32 + 0.5) * h;
++        if y > texte.height {
++            break;
++        }
++        let centre = Point::new(x(y), texte.y + y);
++        match b.etat {
++            Etat::Vide => rond(renderer, centre, 2.0, Color { a: 0.6, ..accent }, None),
++            Etat::Reussi => rond(renderer, centre, 3.6, accent, None),
++            Etat::Erreur(_) => {
++                // Un disque du fond, pour que le fil ne traverse pas l'anneau.
++                let fond = terminal.effective_color(NamedColor::Background as usize);
++                rond(renderer, centre, 5.0, Color::from_rgb8(fond.r, fond.g, fond.b), Some(rouge));
++            }
++            Etat::Courant => {
++                rond(renderer, centre, 9.0, Color { a: 0.2, ..accent }, None);
++                let clair = terminal.effective_color(NamedColor::Foreground as usize);
++                rond(renderer, centre, 4.4, Color::from_rgb8(clair.r, clair.g, clair.b), None);
++            }
++        }
++        etiquette(renderer, terminal, b, texte, rouge, discret);
++    }
++}
++
++fn rond(renderer: &mut Renderer, c: Point, r: f32, fond: Color, bord: Option<Color>) {
++    renderer.fill_quad(
++        Quad {
++            bounds: Rectangle::new(c - Vector::new(r, r), Size::new(2.0 * r, 2.0 * r)),
++            border: Border {
++                radius: r.into(),
++                width: if bord.is_some() { 2.0 } else { 0.0 },
++                color: bord.unwrap_or(Color::TRANSPARENT),
++            },
++            snap: false,
++            ..Quad::default()
++        },
++        fond,
++    );
++}
++
++/// À droite de la commande : sa durée, ou son code d'erreur.
++fn etiquette(renderer: &mut Renderer, terminal: &Terminal, b: &Bloc, texte: Rectangle, rouge: Color, discret: Color) {
++    let (contenu, couleur) = match b.etat {
++        Etat::Erreur(code) => (format!("erreur {code}"), rouge),
++        Etat::Reussi => match duree(b.duree) {
++            Some(d) => (d, discret),
++            None => return,
++        },
++        Etat::Vide | Etat::Courant => return,
++    };
++    let h = terminal.size().cell_height;
++    let taille = terminal.with_buffer(|t| t.metrics().font_size) * 0.88;
++    let largeur = contenu.chars().count() as f32 * taille * 0.6;
++    // Jamais par-dessus une commande longue.
++    let occupee = terminal.with_buffer(|t| {
++        t.lines.get(b.ligne as usize).map_or(0, |l| {
++            l.text().trim_end().trim_start_matches('\u{2066}').chars().count()
++        })
++    }) as f32
++        * terminal.size().cell_width;
++    if occupee + largeur + 24.0 > texte.width {
++        return;
++    }
++    renderer.fill_text(
++        text::Text {
++            content: contenu,
++            bounds: Size::new(texte.width, h),
++            size: taille.into(),
++            line_height: text::LineHeight::Absolute(h.into()),
++            font: cosmic::font::default(),
++            align_x: text::Alignment::Right,
++            align_y: Vertical::Center,
++            shaping: text::Shaping::Basic,
++            wrapping: text::Wrapping::None,
++            ellipsize: text::Ellipsize::None,
++        },
++        Point::new(texte.x + texte.width - 8.0, texte.y + (b.ligne as f32 + 0.5) * h),
++        couleur,
++        texte,
++    );
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use alacritty_terminal::{event::VoidListener, term::{Config, test::TermSize}, vte::ansi::Processor};
++
++    fn ecran(lignes: usize, texte: &str) -> Term<VoidListener> {
++        let mut t = Term::new(Config::default(), &TermSize::new(40, lignes), VoidListener);
++        let mut p: Processor = Processor::new();
++        p.advance(&mut t, texte.as_bytes());
++        t
++    }
++    fn invite(m: &str) -> String {
++        format!("\x1b]8;;seda:{m}\x1b\\ \x1b]8;;\x1b\\\r\n")
++    }
++
++    #[test]
++    fn marques_lues_ou_ignorees() {
++        assert_eq!(Marque::lire("seda:0;31;4"), Some(Marque { avant: Etat::Reussi, duree: 31 }));
++        assert_eq!(Marque::lire("seda:127;0"), Some(Marque { avant: Etat::Erreur(127), duree: 0 }));
++        assert_eq!(Marque::lire("seda:;0"), Some(Marque { avant: Etat::Vide, duree: 0 }));
++        for faux in ["https://exemple.fr", "seda:", "seda:0", "seda:300;1", "seda:0;-1", "seda:0;abc"] {
++            assert_eq!(Marque::lire(faux), None, "{faux}");
++        }
++    }
++
++    #[test]
++    fn chaque_commande_recoit_son_propre_resultat() {
++        let t = ecran(12, &format!("{}ls\r\na b\r\n{}faux\r\n{}make", invite(";0"), invite("0;0"), invite("1;7")));
++        let b = Blocs::lire(&t).liste;
++        let vus: Vec<_> = b.iter().skip(1).map(|b| (b.ligne, b.etat, b.duree, b.age)).collect();
++        assert_eq!(vus, [(1, Etat::Reussi, 0, 2), (4, Etat::Erreur(1), 7, 1), (6, Etat::Courant, 0, 0)]);
++    }
++
++    #[test]
++    fn le_passe_s_estompe_sauf_les_erreurs() {
++        let t = ecran(14, &format!(
++            "{}faux\r\nnon\r\n{}ls\r\na\r\n{}pwd\r\n/\r\n{}",
++            invite(";0"), invite("2;0"), invite("0;0"), invite("0;0")
++        ));
++        let b = Blocs::lire(&t);
++        assert_eq!(b.eclat(1), 1.0, "la commande ratée reste visible");
++        assert_eq!(b.eclat(2), PASSE);
++        assert_eq!(b.eclat(4), PASSE);
++        assert_eq!((b.eclat(7), b.eclat(8), b.eclat(10)), (1.0, 1.0, 1.0));
++    }
++
++    #[test]
++    fn sans_marque_rien_ne_change() {
++        let b = Blocs::lire(&ecran(5, "bonjour\r\nmonde"));
++        assert!(b.liste.is_empty());
++        assert_eq!(b.eclat(0), 1.0);
++    }
++
++    #[test]
++    fn remonter_dans_l_historique_garde_le_sens() {
++        use alacritty_terminal::grid::Scroll;
++        let mut texte = String::new();
++        for i in 0..30 {
++            texte += &invite(if i == 0 { ";0" } else { "0;0" });
++            texte += "ls\r\n";
++        }
++        let mut t = ecran(6, &texte);
++        t.scroll_display(Scroll::Top);
++        let b = Blocs::lire(&t);
++        assert_eq!(b.base, 0);
++        assert!(b.liste.iter().all(|b| b.etat != Etat::Courant), "la commande en cours est plus bas");
++        assert_eq!(b.eclat(3), PASSE);
++        t.scroll_display(Scroll::Bottom);
++        assert_eq!(Blocs::lire(&t).liste.last().unwrap().etat, Etat::Courant);
++    }
++
++    #[test]
++    fn une_longue_sortie_ne_coute_rien() {
++        // 100 000 lignes d'historique, sans marque : seules les lignes visibles comptent.
++        let mut t = Term::new(
++            Config { scrolling_history: 100_000, ..Config::default() },
++            &TermSize::new(80, 50),
++            VoidListener,
++        );
++        let mut p: Processor = Processor::new();
++        p.advance(&mut t, "ligne de texte\r\n".repeat(100_050).as_bytes());
++        let debut = Instant::now();
++        for _ in 0..100 {
++            assert!(Blocs::lire(&t).liste.is_empty());
++        }
++        let moyenne = debut.elapsed() / 100;
++        assert!(moyenne.as_micros() < 500, "{moyenne:?}");
++    }
++
++    #[test]
++    fn titres_du_shell() {
++        let mut s = Suivi::default();
++        assert_eq!(s.titre("vim notes.md"), None);
++        assert_eq!(s.titre("seda;X;1"), None);
++        assert_eq!(s.titre("seda;F;;0;main;~/Projets/seda-os").as_deref(), Some("~/Projets/seda-os"));
++        assert_eq!((s.nom_du_dossier(), s.branche.as_str(), s.derniere), ("seda-os", "main", None));
++        s.titre("seda;D;echo a;b").unwrap();
++        assert_eq!(s.en_cours.as_ref().unwrap().0, "echo a;b");
++        s.titre("seda;F;1;12;;/tmp/a;b").unwrap();
++        assert_eq!((s.dossier.as_str(), s.branche.as_str()), ("/tmp/a;b", ""));
++        assert_eq!(s.derniere, Some((Etat::Erreur(1), 12)));
++        assert_eq!(s.passees[0], Passee { commande: "echo a;b".into(), etat: Etat::Erreur(1), duree: 12 });
++        for _ in 0..20 {
++            s.titre("seda;D;ls").unwrap();
++            s.titre("seda;F;0;0;;/").unwrap();
++        }
++        assert_eq!(s.passees.len(), MEMOIRE);
++        assert_eq!(s.nom_du_dossier(), "/");
++    }
++
++    #[test]
++    fn titres_hostiles_nettoyes() {
++        let mut s = Suivi::default();
++        s.titre(&format!("seda;D;a\u{7}\u{1b}[31m{}", "x".repeat(9000))).unwrap();
++        let c = &s.en_cours.as_ref().unwrap().0;
++        assert!(c.chars().count() <= 200 && !c.contains(char::is_control));
++    }
++
++    #[test]
++    fn durees_lisibles() {
++        assert_eq!(duree(1), None);
++        assert_eq!(duree(31).as_deref(), Some("31 s"));
++        assert_eq!(duree(242).as_deref(), Some("4 min 02 s"));
++        assert_eq!(duree(3900).as_deref(), Some("1 h 05"));
++    }
++
++    #[test]
++    fn styles_enregistres_par_leur_nom() {
++        for (s, nom) in [(Style::Voile, "Voile"), (Style::Fil, "Fil"), (Style::Rideau, "Rideau")] {
++            assert_eq!(ron::to_string(&s).unwrap(), nom);
++            assert_eq!(ron::from_str::<Style>(nom).unwrap(), s);
++        }
++        assert_eq!(Style::default(), Style::Voile);
++    }
++}
+diff --git a/src/seda_vue.rs b/src/seda_vue.rs
+new file mode 100644
+index 0000000..821ef21
+--- /dev/null
++++ b/src/seda_vue.rs
+@@ -0,0 +1,723 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Ce qui entoure le texte dans les trois styles : en-tête, capsule, onglets, Rideau.
++
++use alacritty_terminal::vte::ansi::NamedColor;
++use cosmic::{
++    Element,
++    app::Task,
++    cctk::sctk::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer},
++    iced::{
++        self, Alignment, Background, Border, Color, Length, Limits, Padding, Subscription,
++        platform_specific::{
++            runtime::wayland::{
++                CornerRadius,
++                layer_surface::{IcedMargin, SctkLayerSurfaceSettings},
++            },
++            shell::commands::layer_surface::{destroy_layer_surface, set_margin},
++        },
++        window,
++    },
++    style,
++    surface::action::{LiveSettings, app_layer_shell},
++    widget::{self, button, container},
++};
++use std::{
++    fs::{self, File},
++    io::{Read, Write},
++    os::unix::net::{UnixListener, UnixStream},
++    path::PathBuf,
++    sync::Mutex,
++    time::{Duration, Instant},
++};
++
++use crate::{
++    App, ContextPage, Message, fl, icon_cache_get,
++    menu::menu_reduit,
++    seda::{Etat, Style, Suivi, duree},
++    terminal::Terminal,
++};
++
++const DESCENTE: Duration = Duration::from_millis(260);
++const MONTEE: Duration = Duration::from_millis(190);
++/// Coins du bas du Rideau.
++const ARRONDI: f32 = 28.0;
++/// En dessous, le panneau de droite prendrait trop de place.
++const LARGEUR_PANNEAU: f32 = 1_100.0;
++
++#[derive(Clone, Debug)]
++pub enum Ordre {
++    Deplacer,
++    Agrandir,
++    Reduire,
++    /// Descend ou remonte le Rideau.
++    Basculer,
++    Image(Instant),
++    Pouls,
++    Ecran(u32, f32, f32),
++    EcranParti(u32),
++}
++
++/// Le Rideau et son mouvement.
++#[derive(Debug)]
++pub struct Rideau {
++    /// Surface affichée, s'il est descendu.
++    id: Option<window::Id>,
++    hauteur: f32,
++    /// Début du mouvement, position de départ, et sens.
++    mouvement: Option<(Instant, f32, bool)>,
++    /// 0 : caché. 1 : descendu.
++    position: f32,
++    ecrans: Vec<(u32, f32, f32)>,
++    charge: Charge,
++}
++
++impl Rideau {
++    pub fn new() -> Self {
++        Self { id: None, hauteur: 520.0, mouvement: None, position: 0.0, ecrans: Vec::new(), charge: Charge::default() }
++    }
++
++    pub fn id(&self) -> Option<window::Id> {
++        self.id
++    }
++
++    fn largeur(&self) -> f32 {
++        self.ecrans.iter().map(|e| e.1).reduce(f32::min).unwrap_or(1_280.0)
++    }
++
++    /// Position à cet instant, et vrai si le mouvement est fini.
++    fn avancer(&mut self, maintenant: Instant) -> bool {
++        let Some((debut, depart, descend)) = self.mouvement else { return true };
++        let total = if descend { DESCENTE } else { MONTEE };
++        let t = (maintenant.saturating_duration_since(debut).as_secs_f32() / total.as_secs_f32()).min(1.0);
++        let arrivee = if descend { 1.0 } else { 0.0 };
++        // Part vite, se pose doucement.
++        let doux = 1.0 - (1.0 - t).powi(3);
++        self.position = depart + (arrivee - depart) * doux;
++        if t >= 1.0 {
++            self.mouvement = None;
++        }
++        t >= 1.0
++    }
++
++    fn marge(&self) -> i32 {
++        (-self.hauteur * (1.0 - self.position)).round() as i32
++    }
++}
++
++/// 55 % de l'écran le plus bas : le bureau reste visible dessous.
++fn hauteur(ecrans: &[(u32, f32, f32)]) -> f32 {
++    ecrans.iter().map(|e| e.2).reduce(f32::min).map_or(520.0, |h| (h * 0.55).round().clamp(320.0, 760.0))
++}
++
++/// Processeur et mémoire, lus dans /proc.
++#[derive(Clone, Copy, Debug, Default, PartialEq)]
++struct Charge {
++    processeur: f32,
++    memoire: f32,
++    temps: (u64, u64),
++}
++
++impl Charge {
++    fn suivante(self) -> Self {
++        let lire = |f| fs::read_to_string(f).unwrap_or_default();
++        self.depuis(&lire("/proc/stat"), &lire("/proc/meminfo"))
++    }
++
++    fn depuis(self, stat: &str, meminfo: &str) -> Self {
++        let t: Vec<u64> =
++            stat.lines().next().unwrap_or_default().split_whitespace().skip(1).take(8).filter_map(|v| v.parse().ok()).collect();
++        let total: u64 = t.iter().sum();
++        let repos = t.get(3).unwrap_or(&0) + t.get(4).unwrap_or(&0);
++        let (dt, dr) = (total.saturating_sub(self.temps.0), repos.saturating_sub(self.temps.1));
++        let processeur = if self.temps.0 == 0 || dt == 0 { self.processeur } else { 1.0 - dr as f32 / dt as f32 };
++        let ko = |nom: &str| {
++            meminfo.lines().find_map(|l| l.strip_prefix(nom)?.split_whitespace().next()?.parse::<f32>().ok())
++        };
++        let memoire = match (ko("MemTotal:"), ko("MemAvailable:")) {
++            (Some(t), Some(d)) if t > 0.0 => 1.0 - d / t,
++            _ => 0.0,
++        };
++        Self { processeur: processeur.clamp(0.0, 1.0), memoire: memoire.clamp(0.0, 1.0), temps: (total, repos) }
++    }
++}
++
++// --- Un seul Rideau par session : les appels suivants lui parlent.
++
++static ECOUTE: Mutex<Option<UnixListener>> = Mutex::new(None);
++
++fn adresse() -> Option<PathBuf> {
++    // Dossier privé de la session : personne d'autre ne peut y écrire.
++    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("seda-rideau"))
++}
++
++/// Vrai si un Rideau déjà lancé a reçu l'ordre.
++pub fn appeler() -> bool {
++    adresse().and_then(|a| UnixStream::connect(a).ok()).is_some_and(|mut s| s.write_all(b"b").is_ok())
++}
++
++/// Prend la place du Rideau de la session. Faux si un autre vient de la prendre.
++pub fn prendre_place() -> bool {
++    static VERROU: Mutex<Option<File>> = Mutex::new(None);
++    let Some(a) = adresse() else { return false };
++    let Ok(verrou) = File::create(a.with_extension("verrou")) else { return false };
++    if verrou.try_lock().is_err() {
++        // Il démarre à peine : l'appui a déjà été pris en compte.
++        return false;
++    }
++    // L'ancien s'est arrêté sans ranger.
++    let _ = fs::remove_file(&a);
++    match UnixListener::bind(&a) {
++        Ok(l) => {
++            *ECOUTE.lock().unwrap() = Some(l);
++            *VERROU.lock().unwrap() = Some(verrou);
++            true
++        }
++        Err(e) => {
++            log::error!("Rideau : {e}");
++            false
++        }
++    }
++}
++
++fn ecouter() -> Subscription<Message> {
++    Subscription::run(|| {
++        iced::stream::channel(4, |mut sortie: iced::futures::channel::mpsc::Sender<Message>| async move {
++            let Some(ecoute) = ECOUTE.lock().unwrap().take() else { return };
++            std::thread::spawn(move || {
++                for client in ecoute.incoming() {
++                    let Ok(mut client) = client else { continue };
++                    let _ = client.set_read_timeout(Some(Duration::from_millis(200)));
++                    if client.read_exact(&mut [0]).is_ok() {
++                        let _ = sortie.try_send(Message::Seda(Ordre::Basculer));
++                    }
++                }
++            });
++            std::future::pending::<()>().await;
++        })
++    })
++}
++
++// --- Dessin
++
++/// Couleurs tirées du thème du terminal, pour suivre les huit couleurs et le mode clair.
++#[derive(Clone, Copy)]
++struct Teintes {
++    fond: Color,
++    texte: Color,
++    discret: Color,
++    accent: Color,
++    vert: Color,
++    rouge: Color,
++    bleu: Color,
++}
++
++impl Teintes {
++    fn de(t: &Terminal) -> Self {
++        let c = |n: NamedColor| {
++            let c = t.effective_color(n as usize);
++            Color::from_rgb8(c.r, c.g, c.b)
++        };
++        let texte = c(NamedColor::Foreground);
++        Self {
++            fond: c(NamedColor::Background),
++            texte,
++            discret: Color { a: 0.68, ..texte },
++            // La couleur du curseur est celle du thème, choisie pour ce fond.
++            accent: c(NamedColor::Cursor),
++            vert: c(NamedColor::Green),
++            rouge: c(NamedColor::BrightRed),
++            bleu: c(NamedColor::Cyan),
++        }
++    }
++}
++
++fn texte<'a>(t: impl Into<std::borrow::Cow<'a, str>> + 'a, taille: f32, couleur: Color) -> widget::Text<'a, cosmic::Theme> {
++    widget::text(t).size(taille).class(cosmic::theme::Text::Color(couleur)).wrapping(iced::core::text::Wrapping::None)
++}
++
++fn fond<'a>(couleur: Color, rayon: impl Into<iced::border::Radius>) -> style::Container<'a> {
++    let radius = rayon.into();
++    style::Container::custom(move |_| container::Style {
++        background: Some(Background::Color(couleur)),
++        border: Border { radius, ..Border::default() },
++        ..container::Style::default()
++    })
++}
++
++/// Bouton lisible sur le fond du terminal, foncé même en mode clair.
++pub fn bouton(couleur: Color) -> style::Button {
++    let etat = move |fond: f32| button::Style {
++        icon_color: Some(couleur),
++        text_color: Some(couleur),
++        background: (fond > 0.0).then_some(Background::Color(Color { a: fond, ..couleur })),
++        border_radius: 16.0.into(),
++        ..button::Style::default()
++    };
++    style::Button::Custom {
++        active: Box::new(move |_, _| etat(0.0)),
++        disabled: Box::new(move |_| etat(0.0)),
++        hovered: Box::new(move |_, _| etat(0.12)),
++        pressed: Box::new(move |_, _| etat(0.2)),
++    }
++}
++
++fn icone(nom: &'static str, message: Message, c: Teintes) -> Element<'static, Message> {
++    button::custom(icon_cache_get(nom, 16)).on_press(message).padding(7).class(bouton(c.texte)).into()
++}
++
++fn resultat(s: &Suivi, c: Teintes) -> Option<(&'static str, String, Color)> {
++    if s.en_cours.is_some() {
++        return Some(("●", "en cours".into(), c.accent));
++    }
++    match s.derniere? {
++        (Etat::Reussi, d) => Some(("✓", duree(d).unwrap_or_default(), c.vert)),
++        (Etat::Erreur(code), _) => Some(("✘", format!("erreur {code}"), c.rouge)),
++        _ => None,
++    }
++}
++
++impl App {
++    /// Terminal affiché dans la zone active.
++    fn terminal_actif(&self) -> Option<std::sync::MutexGuard<'_, Terminal>> {
++        let onglets = self.pane_model.active()?;
++        onglets.data::<Mutex<Terminal>>(onglets.active())?.lock().ok()
++    }
++
++    fn teintes(&self) -> Teintes {
++        let t = self.core.system_theme().cosmic();
++        let accent = Color::from(t.accent_color());
++        match self.terminal_actif() {
++            Some(t) => Teintes::de(&t),
++            None => Teintes {
++                fond: t.background(false).base.into(),
++                texte: t.background(false).on.into(),
++                discret: Color { a: 0.68, ..t.background(false).on.into() },
++                accent,
++                vert: accent,
++                rouge: accent,
++                bleu: accent,
++            },
++        }
++    }
++
++    /// Verre dépoli si l'effet est actif, sinon l'opacité choisie dans le terminal.
++    pub fn opacite(&self) -> f32 {
++        let t = self.core.system_theme();
++        if t.transparent { t.cosmic().alpha_map.blurred_alpha(t.cosmic().frosted) } else { self.config.opacity_ratio() }
++    }
++
++    /// Fenêtre où s'ouvrent les menus.
++    pub fn fenetre_seda(&self) -> Option<window::Id> {
++        self.rideau.as_ref().and_then(Rideau::id).or(self.core.main_window_id())
++    }
++
++    /// La fenêtre ordinaire : Voile ou Fil.
++    pub fn habiller<'a>(&'a self, grille: Element<'a, Message>) -> Element<'a, Message> {
++        let c = self.teintes();
++        let mut page = widget::column::with_capacity(4);
++        if self.config.show_headerbar {
++            page = page.push(self.entete(c));
++        } else {
++            page = page.push(widget::space::vertical().height(10.0));
++        }
++        if let Some(onglets) = self.onglets_du_fil(c) {
++            page = page.push(onglets);
++        }
++        page = page.push(container(grille).height(Length::Fill));
++        if self.style_seda() != Style::Fil
++            && let Some(capsule) = self.capsule(c)
++        {
++            page = page.push(capsule);
++        }
++        let rayon = if self.core.window.sharp_corners {
++            [0.0; 4]
++        } else {
++            self.core.system_theme().cosmic().radius_s().map(|x| if x < 4.0 { x - 1.0 } else { x + 3.0 })
++        };
++        container(page)
++            .width(Length::Fill)
++            .height(Length::Fill)
++            .class(fond(Color { a: self.opacite(), ..c.fond }, rayon))
++            .into()
++    }
++
++    /// Le Rideau n'est pas une fenêtre : s'il est choisi, une fenêtre ordinaire porte le Voile.
++    pub fn style_seda(&self) -> Style {
++        match (self.config.seda_style, &self.rideau) {
++            (_, Some(_)) => Style::Rideau,
++            (Style::Rideau, None) => Style::Voile,
++            (s, None) => s,
++        }
++    }
++
++    fn entete(&self, c: Teintes) -> Element<'_, Message> {
++        let mut gauche = widget::row::with_capacity(3).spacing(10).align_y(Alignment::Center);
++        let fil = self.style_seda() == Style::Fil;
++        gauche = gauche.push(widget::space::horizontal().width(if fil { 28.0 } else { 6.0 }));
++        if let Some(t) = self.terminal_actif() {
++            let nom = t.suivi.nom_du_dossier();
++            let nom = if nom.is_empty() { fl!("cosmic-terminal") } else { nom.to_string() };
++            gauche = gauche.push(texte(nom, 14.0, c.texte).font(cosmic::font::semibold()));
++            if fil && !t.suivi.branche.is_empty() {
++                gauche = gauche.push(texte(t.suivi.branche.clone(), 13.0, c.bleu));
++            }
++        }
++        let droite = widget::row::with_capacity(4)
++            .spacing(2)
++            .align_y(Alignment::Center)
++            .push(icone("list-add-symbolic", Message::TabNew, c))
++            .push(menu_reduit(&self.core, &self.config, &self.key_binds, c.texte))
++            .push(icone("window-minimize-symbolic", Message::Seda(Ordre::Reduire), c))
++            .push(icone("window-close-symbolic", Message::WindowClose, c));
++        let barre = widget::row::with_capacity(3)
++            .push(container(gauche).width(Length::Fill).clip(true))
++            .push(self.points(c))
++            .push(container(droite).width(Length::Fill).align_x(Alignment::End))
++            .align_y(Alignment::Center)
++            .padding([6, 8]);
++        widget::mouse_area(container(barre).width(Length::Fill))
++            .on_drag(Message::Seda(Ordre::Deplacer))
++            .on_double_press(Message::Seda(Ordre::Agrandir))
++            .into()
++    }
++
++    /// Voile : un point par onglet, le nom au survol.
++    fn points(&self, c: Teintes) -> Element<'_, Message> {
++        let mut points = widget::row::with_capacity(8).align_y(Alignment::Center);
++        if let Some(onglets) = self.pane_model.active()
++            && self.style_seda() == Style::Voile
++            && onglets.iter().count() > 1
++        {
++            for o in onglets.iter() {
++                let actif = o == onglets.active();
++                let trait_ = container(widget::space::horizontal())
++                    .width(if actif { 26.0 } else { 8.0 })
++                    .height(8.0)
++                    .class(fond(if actif { c.texte } else { Color { a: 0.4, ..c.texte } }, 4.0));
++                let bouton = button::custom(trait_)
++                    .padding([10, 5])
++                    .class(style::Button::Transparent)
++                    .on_press(Message::TabActivate(o));
++                let nom = onglets.text(o).unwrap_or_default().to_string();
++                points = points.push(widget::tooltip(bouton, widget::text::body(nom), widget::tooltip::Position::Bottom));
++            }
++        }
++        points.into()
++    }
++
++    fn capsule(&self, c: Teintes) -> Option<Element<'_, Message>> {
++        let t = self.terminal_actif()?;
++        let s = &t.suivi;
++        if s.dossier.is_empty() {
++            return None;
++        }
++        let point = || texte("·", 13.0, c.discret);
++        let mut ligne = widget::row::with_capacity(6)
++            .spacing(9)
++            .align_y(Alignment::Center)
++            .push(texte(raccourcir(&s.dossier, 48), 13.0, c.texte));
++        if !s.branche.is_empty() {
++            ligne = ligne.push(point()).push(texte(raccourcir(&s.branche, 32), 13.0, c.bleu));
++        }
++        if let Some((signe, dit, couleur)) = resultat(s, c) {
++            let dit = if dit.is_empty() { signe.to_string() } else { format!("{signe} {dit}") };
++            ligne = ligne.push(point()).push(texte(dit, 13.0, couleur));
++        }
++        let capsule = container(ligne).padding([6, 16]).class(fond(Color { a: 0.08, ..c.texte }, 15.0));
++        Some(container(capsule).center_x(Length::Fill).padding(Padding { top: 6.0, bottom: 12.0, ..Padding::ZERO }).into())
++    }
++
++    // --- Rideau
++
++    pub fn vue_rideau(&self) -> Element<'_, Message> {
++        let c = self.teintes();
++        let mut haut = widget::row::with_capacity(2)
++            .push(container(self.grille()).width(Length::FillPortion(7)).height(Length::Fill));
++        if let Some(r) = &self.rideau
++            && r.largeur() >= LARGEUR_PANNEAU
++        {
++            haut = haut.push(container(self.panneau(r, c)).width(Length::FillPortion(4)));
++        }
++        let page = widget::column::with_capacity(2).push(container(haut).height(Length::Fill)).push(self.onglets(c));
++        container(page)
++            .width(Length::Fill)
++            .height(Length::Fill)
++            .class(fond(Color { a: self.opacite(), ..c.fond }, [0.0, 0.0, ARRONDI, ARRONDI]))
++            .into()
++    }
++
++    /// Fil : les onglets sous l'en-tête, dès qu'il y en a deux.
++    fn onglets_du_fil(&self, c: Teintes) -> Option<Element<'_, Message>> {
++        let plusieurs = self.pane_model.active()?.iter().count() > 1;
++        (self.style_seda() == Style::Fil && plusieurs).then(|| {
++            let ligne = container(self.pastilles(c)).padding(Padding { right: 14.0, bottom: 6.0, left: 32.0, ..Padding::ZERO });
++            widget::scrollable::horizontal(ligne).width(Length::Fill).into()
++        })
++    }
++
++    fn pastilles(&self, c: Teintes) -> widget::Row<'_, Message, cosmic::Theme> {
++        let mut ligne = widget::row::with_capacity(8).spacing(6).align_y(Alignment::Center);
++        if let Some(onglets) = self.pane_model.active() {
++            let plusieurs = onglets.iter().count() > 1;
++            for o in onglets.iter() {
++                let actif = o == onglets.active();
++                let nom = raccourcir(onglets.text(o).unwrap_or_default(), 26);
++                let nom = nom.rsplit_once('/').map_or(nom.as_str(), |(_, n)| if n.is_empty() { &nom } else { n }).to_string();
++                let mut dedans = widget::row::with_capacity(2)
++                    .align_y(Alignment::Center)
++                    .push(button::custom(texte(nom, 13.5, if actif { c.texte } else { c.discret }))
++                        .padding([7, 14])
++                        .class(style::Button::Transparent)
++                        .on_press(Message::TabActivate(o)));
++                if actif && plusieurs {
++                    dedans = dedans.push(icone("window-close-symbolic", Message::TabClose(Some(o)), c));
++                }
++                let teinte = if actif { Color { a: 0.2, ..c.accent } } else { Color::TRANSPARENT };
++                ligne = ligne.push(container(dedans).class(fond(teinte, 17.0)));
++            }
++        }
++        ligne
++    }
++
++    fn onglets(&self, c: Teintes) -> Element<'_, Message> {
++        let ligne = self
++            .pastilles(c)
++            .push(icone("list-add-symbolic", Message::TabNew, c))
++            .push(widget::space::horizontal())
++            .push(icone("open-menu-symbolic", Message::ToggleContextPage(ContextPage::Settings), c));
++        container(ligne).padding(Padding { top: 4.0, right: 26.0, bottom: 14.0, left: 26.0 }).into()
++    }
++
++    fn panneau(&self, r: &Rideau, c: Teintes) -> Element<'_, Message> {
++        let mut page = widget::column::with_capacity(12).spacing(12);
++        if let Some(t) = self.terminal_actif() {
++            let s = &t.suivi;
++            if let Some((commande, debut)) = &s.en_cours {
++                let depuis = duree(debut.elapsed().as_secs() as u32).unwrap_or_else(|| "à l'instant".into());
++                page = page.push(
++                    widget::row::with_capacity(2)
++                        .push(container(texte(raccourcir(commande, 34), 15.0, c.texte).font(cosmic::font::mono())).width(Length::Fill).clip(true))
++                        .push(texte(depuis, 15.0, c.accent)),
++                );
++            }
++            if !s.passees.is_empty() {
++                page = page.push(texte("Dernières commandes", 13.0, c.discret));
++            }
++            for p in &s.passees {
++                let (couleur, dit) = match p.etat {
++                    Etat::Erreur(code) => (c.rouge, format!("erreur {code}")),
++                    _ => (c.accent, duree(p.duree).unwrap_or_default()),
++                };
++                page = page.push(
++                    widget::row::with_capacity(3)
++                        .spacing(10)
++                        .align_y(Alignment::Center)
++                        .push(container(widget::space::horizontal()).width(7.0).height(7.0).class(fond(couleur, 3.5)))
++                        .push(container(texte(raccourcir(&p.commande, 34), 13.5, c.texte).font(cosmic::font::mono())).width(Length::Fill).clip(true))
++                        .push(texte(dit, 13.0, if couleur == c.rouge { couleur } else { c.discret })),
++                );
++            }
++        }
++        page = page.push(widget::space::vertical().height(Length::Fill));
++        for (nom, part, couleur) in [("Processeur", r.charge.processeur, c.accent), ("Mémoire", r.charge.memoire, c.bleu)] {
++            let plein = ((part * 1000.0) as u16).clamp(1, 999);
++            let barre = widget::row::with_capacity(2)
++                .push(container(widget::space::horizontal()).width(Length::FillPortion(plein)).height(6.0).class(fond(couleur, 3.0)))
++                .push(widget::space::horizontal().width(Length::FillPortion(1000 - plein)));
++            page = page.push(
++                widget::row::with_capacity(3)
++                    .spacing(14)
++                    .align_y(Alignment::Center)
++                    .push(container(texte(nom, 13.5, c.discret)).width(80.0))
++                    .push(container(barre).width(Length::Fill).class(fond(Color { a: 0.1, ..c.texte }, 3.0)))
++                    .push(container(texte(format!("{:.0} %", part * 100.0), 13.5, c.texte)).width(44.0).align_x(Alignment::End)),
++            );
++        }
++        container(page).padding(Padding { top: 26.0, right: 36.0, bottom: 14.0, left: 30.0 }).into()
++    }
++
++    fn descendre(&mut self) -> Task<Message> {
++        let Some(r) = &mut self.rideau else { return Task::none() };
++        let id = window::Id::unique();
++        r.id = Some(id);
++        r.hauteur = hauteur(&r.ecrans);
++        r.position = 0.0;
++        r.mouvement = Some((Instant::now(), 0.0, true));
++        r.charge = r.charge.suivante();
++        let reglages = SctkLayerSurfaceSettings {
++            id,
++            layer: Layer::Overlay,
++            // Il prend le clavier : on tape dès qu'il descend.
++            keyboard_interactivity: KeyboardInteractivity::Exclusive,
++            anchor: Anchor::TOP | Anchor::LEFT | Anchor::RIGHT,
++            namespace: "seda-rideau".into(),
++            margin: IcedMargin { top: r.marge(), ..Default::default() },
++            size: Some((None, Some(r.hauteur as u32))),
++            // Par-dessus la barre, sans pousser les fenêtres.
++            exclusive_zone: -1,
++            size_limits: Limits::NONE,
++            ..Default::default()
++        };
++        let coins = CornerRadius { top_left: 0, top_right: 0, bottom_left: ARRONDI as u32, bottom_right: ARRONDI as u32 };
++        cosmic::surface::surface_task(app_layer_shell::<Self>(
++            move |_| LiveSettings { padding: None, corners: Some(coins), blur: None },
++            move |_| reglages.clone(),
++            None,
++        ))
++        .chain(self.update_focus())
++    }
++
++    pub fn ordre_seda(&mut self, ordre: Ordre) -> Task<Message> {
++        let fenetre = self.core.main_window_id();
++        match (ordre, fenetre) {
++            (Ordre::Deplacer, Some(id)) => return cosmic::command::drag(id),
++            (Ordre::Agrandir, Some(id)) => return cosmic::command::toggle_maximize(id),
++            (Ordre::Reduire, Some(id)) => return cosmic::command::minimize(id),
++            (ordre, _) => {
++                let Some(r) = &mut self.rideau else { return Task::none() };
++                match ordre {
++                    Ordre::Basculer if r.id.is_none() => return self.descendre(),
++                    // Un appui pendant le mouvement repart d'où il en est.
++                    Ordre::Basculer => {
++                        let descend = r.mouvement.is_some_and(|(_, _, descend)| !descend);
++                        r.mouvement = Some((Instant::now(), r.position, descend));
++                    }
++                    Ordre::Image(maintenant) => {
++                        let Some(id) = r.id else { return Task::none() };
++                        let fini = r.avancer(maintenant);
++                        if fini && r.position <= 0.0 {
++                            r.id = None;
++                            return destroy_layer_surface(id);
++                        }
++                        return set_margin(id, r.marge(), 0, 0, 0);
++                    }
++                    Ordre::Pouls => r.charge = r.charge.suivante(),
++                    Ordre::Ecran(id, l, h) => {
++                        r.ecrans.retain(|e| e.0 != id);
++                        r.ecrans.push((id, l, h));
++                    }
++                    Ordre::EcranParti(id) => r.ecrans.retain(|e| e.0 != id),
++                    Ordre::Deplacer | Ordre::Agrandir | Ordre::Reduire => {}
++                }
++            }
++        }
++        Task::none()
++    }
++
++    /// Réglages et fenêtres neuves depuis le Rideau : dans une vraie fenêtre.
++    pub fn ouvrir_fenetre(reglages: bool) {
++        let Ok(moi) = std::env::current_exe() else { return };
++        let mut c = std::process::Command::new(moi);
++        c.arg("--fenetre");
++        if reglages {
++            c.arg("--reglages");
++        }
++        if let Err(e) = c.spawn().map(|mut e| std::thread::spawn(move || e.wait())) {
++            log::error!("nouvelle fenêtre : {e}");
++        }
++    }
++
++    pub fn abonnements_seda(&self) -> Subscription<Message> {
++        let Some(r) = &self.rideau else { return Subscription::none() };
++        let mut tous = vec![
++            ecouter(),
++            iced::event::listen_with(|e, _, _| {
++                use iced::event::{Event, PlatformSpecific, wayland};
++                let Event::PlatformSpecific(PlatformSpecific::Wayland(wayland::Event::Output(e, sortie))) = e else {
++                    return None;
++                };
++                let id = cosmic::cctk::wayland_client::Proxy::id(&sortie).protocol_id();
++                Some(Message::Seda(match e {
++                    wayland::OutputEvent::Created(i) => {
++                        let (l, h) = i?.logical_size?;
++                        Ordre::Ecran(id, l as f32, h as f32)
++                    }
++                    wayland::OutputEvent::InfoUpdate(i) => {
++                        let (l, h) = i.logical_size?;
++                        Ordre::Ecran(id, l as f32, h as f32)
++                    }
++                    wayland::OutputEvent::Removed => Ordre::EcranParti(id),
++                }))
++            }),
++        ];
++        if r.mouvement.is_some() {
++            tous.push(window::frames().map(|(_, i)| Message::Seda(Ordre::Image(i))));
++        }
++        if r.id.is_some() {
++            tous.push(iced::time::every(Duration::from_secs(2)).map(|_| Message::Seda(Ordre::Pouls)));
++        }
++        Subscription::batch(tous)
++    }
++
++    /// Le shell annonce une commande ou une invite.
++    pub fn titre_seda(terminal: &mut Terminal, titre: String) -> String {
++        terminal.suivi.titre(&titre).unwrap_or(titre)
++    }
++}
++
++/// Garde la fin, la plus parlante pour un chemin.
++fn raccourcir(t: &str, max: usize) -> String {
++    let n = t.chars().count();
++    if n <= max { t.to_string() } else { format!("…{}", t.chars().skip(n + 1 - max).collect::<String>()) }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn le_rideau_descend_puis_remonte() {
++        let debut = Instant::now();
++        let mut r = Rideau { mouvement: Some((debut, 0.0, true)), ..Rideau::new() };
++        assert_eq!(r.marge(), -520);
++        let mut avant = r.position;
++        for ms in (16..DESCENTE.as_millis() as u64).step_by(16) {
++            assert!(!r.avancer(debut + Duration::from_millis(ms)));
++            assert!(r.position > avant, "toujours vers le bas");
++            avant = r.position;
++        }
++        assert!(r.avancer(debut + DESCENTE));
++        assert_eq!((r.marge(), r.mouvement), (0, None));
++        r.mouvement = Some((debut, r.position, false));
++        assert!(r.avancer(debut + MONTEE));
++        assert_eq!(r.marge(), -520);
++    }
++
++    #[test]
++    fn un_appui_en_plein_mouvement_ne_saute_pas() {
++        let debut = Instant::now();
++        let mut r = Rideau { mouvement: Some((debut, 0.0, true)), ..Rideau::new() };
++        r.avancer(debut + Duration::from_millis(80));
++        let ici = r.position;
++        r.mouvement = Some((debut, ici, false));
++        r.avancer(debut);
++        assert!((r.position - ici).abs() < 1e-6);
++    }
++
++    #[test]
++    fn hauteur_selon_les_ecrans() {
++        assert_eq!(hauteur(&[]), 520.0);
++        assert_eq!(hauteur(&[(1, 1440.0, 900.0), (2, 2560.0, 1440.0)]), 495.0);
++        assert_eq!(hauteur(&[(1, 800.0, 480.0)]), 320.0);
++        assert_eq!(hauteur(&[(1, 3840.0, 2160.0)]), 760.0);
++    }
++
++    #[test]
++    fn charge_lue_dans_proc() {
++        let mem = "MemTotal: 1000 kB\nMemFree: 1 kB\nMemAvailable: 600 kB\n";
++        let a = Charge::default().depuis("cpu 100 0 100 700 100 0 0 0\n", mem);
++        assert_eq!(a.processeur, 0.0, "rien à comparer au premier relevé");
++        assert!((a.memoire - 0.4).abs() < 1e-6);
++        let b = a.depuis("cpu 150 0 125 725 100 0 0 0\n", mem);
++        assert!((b.processeur - 0.75).abs() < 1e-6);
++        assert_eq!(Charge::default().depuis("", ""), Charge::default());
++    }
++
++    #[test]
++    fn longs_chemins_raccourcis() {
++        assert_eq!(raccourcir("~/a", 10), "~/a");
++        assert_eq!(raccourcir("~/Projets/seda-os", 8), "…seda-os");
++        assert_eq!(raccourcir("éàü", 2), "…ü");
++    }
++}
+diff --git a/src/terminal.rs b/src/terminal.rs
+index 55aec3b..7512955 100644
+--- a/src/terminal.rs
++++ b/src/terminal.rs
+@@ -43,6 +43,7 @@ use crate::{
+     config::{ColorSchemeKind, Config as AppConfig, ProfileId},
+     menu::MenuState,
+     mouse_reporter::MouseReporter,
++    seda::{Blocs, Style, Suivi},
+ };
+ 
+ /// Minimum contrast between a fixed cursor color and the cell's background.
+@@ -261,6 +262,9 @@ pub struct Terminal {
+     size: Size,
+     use_bright_bold: bool,
+     zoom_adj: i8,
++    pub style: Style,
++    pub blocs: Blocs,
++    pub suivi: Suivi,
+ }
+ 
+ impl Terminal {
+@@ -365,6 +369,9 @@ impl Terminal {
+             use_bright_bold,
+             zoom_adj: Default::default(),
+             is_focused: true,
++            style: app_config.seda_style,
++            blocs: Blocs::default(),
++            suivi: Suivi::default(),
+         })
+     }
+ 
+@@ -646,7 +653,8 @@ impl Terminal {
+         themes: &HashMap<(String, ColorSchemeKind), Colors>,
+     ) {
+         let mut update_cell_size = false;
+-        let mut update = false;
++        let mut update = self.style != config.seda_style;
++        self.style = config.seda_style;
+         let zoom_adj = self.zoom_adj;
+         if self.default_attrs.stretch != config.typed_font_stretch() {
+             self.default_attrs = self
+@@ -803,7 +811,10 @@ impl Terminal {
+                         }));
+                 }
+ 
++                self.blocs = Blocs::lire(&term);
+                 let grid = term.grid();
++                let decalage = grid.display_offset() as i32;
++                let mut eclat = (i32::MIN, 1.0);
+                 for indexed in grid.display_iter() {
+                     if indexed.point.line != last_point.unwrap_or(indexed.point).line {
+                         while line_i >= buffer.lines.len() {
+@@ -918,6 +929,22 @@ impl Terminal {
+                         mem::swap(&mut fg, &mut bg);
+                     }
+ 
++                    // Seda : dans le Voile, les anciennes commandes s'effacent un peu.
++                    if self.style == Style::Voile {
++                        let ligne = indexed.point.line.0 + decalage;
++                        if eclat.0 != ligne {
++                            eclat = (ligne, self.blocs.eclat(ligne));
++                        }
++                        if eclat.1 < 1.0 {
++                            fg = cosmic_text::Color::rgba(
++                                fg.r(),
++                                fg.g(),
++                                fg.b(),
++                                (f32::from(fg.a()) * eclat.1) as u8,
++                            );
++                        }
++                    }
++
+                     // Convert foreground to linear
+                     attrs = attrs.color(fg);
+ 
+diff --git a/src/terminal_box.rs b/src/terminal_box.rs
+index d3b743a..0beaeeb 100644
+--- a/src/terminal_box.rs
++++ b/src/terminal_box.rs
+@@ -124,6 +124,7 @@ pub struct TerminalBox<'a, Message> {
+     key_binds: &'a HashMap<KeyBind, Action>,
+     sharp_corners: bool,
+     disabled: bool,
++    fil: bool,
+ }
+ 
+ impl<'a, Message> TerminalBox<'a, Message>
+@@ -151,9 +152,16 @@ where
+             on_window_unfocused: None,
+             sharp_corners: false,
+             disabled: false,
++            fil: false,
+         }
+     }
+ 
++    /// Seda : dessine le fil qui relie les commandes.
++    pub fn fil(mut self, fil: bool) -> Self {
++        self.fil = fil;
++        self
++    }
++
+     pub fn id(mut self, id: Id) -> Self {
+         self.id = Some(id);
+         self
+@@ -723,6 +731,15 @@ where
+             }
+         });
+ 
++        if self.fil {
++            let texte = Rectangle::new(view_position, Size::new(view_w as f32, view_h as f32));
++            let accent = terminal.effective_color(NamedColor::Cursor as usize);
++            let accent = Color::from_rgb8(accent.r, accent.g, accent.b);
++            let avant = terminal.effective_color(NamedColor::Foreground as usize);
++            let discret = Color::from_rgba8(avant.r, avant.g, avant.b, 0.62);
++            crate::seda::tracer_fil(renderer, &terminal, layout.bounds(), texte, accent, discret);
++        }
++
+         renderer.fill_raw(Raw {
+             buffer: terminal.buffer_weak(),
+             position: view_position,
+@@ -1651,6 +1668,10 @@ fn osc8_hyperlink_at(
+     let grid = term.grid();
+     let cell = &grid[location];
+     if let Some(link) = cell.hyperlink() {
++        // Seda : les marques des commandes ne sont pas des liens.
++        if link.uri().starts_with(crate::seda::LIEN) {
++            return None;
++        }
+         return Some(link);
+     }
+     if cell

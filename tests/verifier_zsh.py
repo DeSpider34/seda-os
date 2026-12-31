@@ -60,8 +60,11 @@ class Shell:
         """Quitte proprement, ou de force au bout de quelques secondes."""
         self.taper("\x03", 0.3)
         self.taper(" exit\r", 0.1)
-        for _ in range(60):
-            self.lire(0.05)
+        limite = time.time() + 5
+        while time.time() < limite:
+            # Terminal déjà fermé : lire() revient aussitôt, il faut quand même patienter.
+            self.lire(0.02)
+            time.sleep(0.02)
             if os.waitpid(self.pid, os.WNOHANG)[0]:
                 return True
         os.kill(self.pid, 9)

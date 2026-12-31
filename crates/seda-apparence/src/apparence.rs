@@ -8,7 +8,7 @@ use cosmic::{Application, Element, executor};
 
 use crate::toile::{self, Toile};
 use crate::vignettes;
-use seda::{Alternance, Couleur, Disposition, Effets, Erreur, Etat, Mode, ToucheSuper, Transition};
+use seda::{Alternance, Couleur, Disposition, Effets, Erreur, Etat, Mode, StyleTerminal, ToucheSuper, Transition};
 use std::time::Duration;
 
 const LARGEUR: f32 = 640.0;
@@ -63,6 +63,7 @@ struct Vignettes {
     couleurs: Vec<(Couleur, widget::svg::Handle)>,
     transitions: Vec<(Transition, widget::svg::Handle)>,
     alternances: Vec<(Alternance, widget::svg::Handle)>,
+    terminaux: Vec<(StyleTerminal, widget::svg::Handle)>,
 }
 
 impl Vignettes {
@@ -79,6 +80,7 @@ impl Vignettes {
             couleurs: Couleur::toutes()
                 .map(|c| (c, svg(vignettes::pastille(c.palette(), sombre, etat.couleur == Some(c)))))
                 .collect(),
+            terminaux: StyleTerminal::TOUS.iter().map(|&t| (t, svg(vignettes::terminal(t, p)))).collect(),
             alternances: Alternance::TOUS.iter().map(|&a| (a, svg(vignettes::alternance(a, p)))).collect(),
             transitions: Transition::TOUS.iter().map(|&t| (t, svg(vignettes::transition(t, p)))).collect(),
         }
@@ -93,6 +95,7 @@ enum Message {
     Couleur(Couleur),
     Transition(Transition),
     Alternance(Alternance),
+    Terminal(StyleTerminal),
     Super(bool),
     Oled(bool),
     Retablir,
@@ -178,6 +181,7 @@ impl Application for Apparence {
             })),
             Message::Couleur(c) => self.appliquer(seda::choisir_couleur(c)),
             Message::Transition(t) => self.appliquer(seda::choisir_transition(t)),
+            Message::Terminal(t) => self.appliquer(seda::choisir_terminal(t)),
             Message::Alternance(a) => self.appliquer(seda::choisir_alternance(a)),
             Message::Super(vue) => self.appliquer(seda::choisir_touche_super(if vue {
                 ToucheSuper::Fenetres
@@ -288,12 +292,22 @@ impl Application for Apparence {
             e.alternance,
             Message::Alternance,
         );
+        let terminaux = choix(
+            &v.terminaux,
+            |t| match t {
+                StyleTerminal::Voile => "Voile",
+                StyleTerminal::Fil => "Fil",
+                StyleTerminal::Rideau => "Rideau",
+            },
+            e.terminal,
+            Message::Terminal,
+        );
         let touche = settings::section().add(
             settings::item::builder("La touche Super montre toutes les fenêtres")
                 .description("Sinon, elle ouvre la recherche")
                 .toggler(e.touche_super == ToucheSuper::Fenetres, Message::Super),
         );
-        let mut page = widget::column::with_capacity(18).spacing(14).max_width(LARGEUR);
+        let mut page = widget::column::with_capacity(22).spacing(14).max_width(LARGEUR);
         if let Some(erreur) = &self.erreur {
             page = page.push(widget::warning(erreur.as_str()));
         }
@@ -308,6 +322,9 @@ impl Application for Apparence {
             .push(widget::text::title4("Changer de fenêtre (Alt+Tab)"))
             .push(alternances)
             .push(touche)
+            .push(widget::text::title4("Terminal"))
+            .push(terminaux)
+            .push(widget::text::caption("Super + ² fait descendre le Rideau, quel que soit ton choix.").class(TEXTE))
             .push(widget::text::title4("Disposition"))
             .push(dispositions);
         if e.disposition == Some(Disposition::Toile) {

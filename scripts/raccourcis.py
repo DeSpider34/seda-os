@@ -13,6 +13,9 @@ SEDA = {
     ((S,), "space"): "System(Launcher)",
     ((S, MAJ), "space"): "System(InputSourceSwitch)",
     ((S,), "Return"): "System(Terminal)",
+    # À gauche du 1 : « ² » en AZERTY, « ` » ailleurs.
+    ((S,), "twosuperior"): 'Spawn("cosmic-term --rideau")',
+    ((S,), "grave"): 'Spawn("cosmic-term --rideau")',
     ((S,), "e"): "System(HomeFolder)",
     ((S,), "c"): 'Spawn("cosmic-edit")',
     ((S, MAJ), "c"): 'Spawn("seda-volets controle")',

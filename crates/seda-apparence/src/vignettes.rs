@@ -1,6 +1,6 @@
 //! Petits aperçus du bureau, dessinés en SVG selon les choix en cours.
 
-use seda::{Alternance, Disposition, Mode, Palette, Transition};
+use seda::{Alternance, Disposition, Mode, Palette, StyleTerminal, Transition};
 
 const TOILE: &str = "M0-7V7M-7 0H7M-5-5 5 5M5-5-5 5";
 
@@ -133,6 +133,57 @@ pub fn alternance(a: Alternance, palette: &Palette) -> String {
         ),
     };
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 60">{dessin}</svg>"#)
+}
+
+/// Le terminal dans ses trois styles.
+pub fn terminal(s: StyleTerminal, palette: &Palette) -> String {
+    let (fond, clair, pli, texte) =
+        (hex(palette.term_sombre), hex(palette.accent_sombre), hex(palette.dos), hex(palette.discret));
+    let ligne = |x: f32, y: f32, l: f32, c: &str, o: f32| {
+        format!(r#"<rect x="{x}" y="{y}" width="{l}" height="2.4" rx="1.2" fill="{c}" opacity="{o}"/>"#)
+    };
+    let cadre = |y: f32, h: f32| {
+        format!(r#"<rect x="12" y="{y}" width="72" height="{h}" rx="6" fill="{fond}" opacity=".88"/>"#)
+    };
+    let dessin = match s {
+        StyleTerminal::Voile => [
+            cadre(6.0, 48.0),
+            ligne(19.0, 14.0, 24.0, &clair, 0.45),
+            ligne(19.0, 19.5, 34.0, &texte, 0.45),
+            ligne(19.0, 27.0, 30.0, &clair, 1.0),
+            ligne(19.0, 32.5, 42.0, &texte, 1.0),
+            format!(r#"<rect x="34" y="43" width="28" height="6" rx="3" fill="{texte}" opacity=".4"/>"#),
+        ]
+        .concat(),
+        StyleTerminal::Fil => [
+            cadre(6.0, 48.0),
+            format!(
+                r##"<path d="M20 6C22 14 18 20 20 28S22 40 20 45" fill="none" stroke="{clair}" stroke-width="1.2"/><g fill="{clair}"><circle cx="20.4" cy="15" r="2.2"/><circle cx="20" cy="45" r="4" opacity=".3"/></g><circle cx="20" cy="29" r="2.4" fill="{fond}" stroke="#F2778F" stroke-width="1.4"/><circle cx="20" cy="45" r="2.2" fill="#FFF"/>"##
+            ),
+            ligne(27.0, 13.8, 22.0, &clair, 1.0),
+            ligne(27.0, 19.3, 38.0, &texte, 1.0),
+            ligne(27.0, 27.8, 26.0, &clair, 1.0),
+            ligne(27.0, 33.3, 44.0, &texte, 1.0),
+            ligne(27.0, 43.8, 14.0, &clair, 1.0),
+        ]
+        .concat(),
+        StyleTerminal::Rideau => [
+            format!(r#"<path d="M0 0H96V28Q96 35 89 35H7Q0 35 0 28Z" fill="{fond}" opacity=".9"/>"#),
+            ligne(7.0, 7.0, 24.0, &clair, 1.0),
+            ligne(7.0, 12.5, 38.0, &texte, 1.0),
+            ligne(7.0, 19.5, 18.0, &clair, 1.0),
+            format!(r#"<rect x="7" y="26" width="16" height="5" rx="2.5" fill="{clair}" opacity=".5"/>"#),
+            ligne(64.0, 7.0, 25.0, &texte, 0.6),
+            ligne(64.0, 12.5, 18.0, &clair, 1.0),
+            ligne(64.0, 27.0, 25.0, &clair, 0.8),
+            format!(r#"<path d="M48 40V50M44 46L48 50L52 46" fill="none" stroke="{clair}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>"#),
+        ]
+        .concat(),
+    };
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 60"><defs><clipPath id="c"><rect width="96" height="60" rx="7"/></clipPath></defs><g clip-path="url(#c)"><rect width="96" height="60" fill="{}"/><path d="M-6 62C24 56 30 34 46 20S78-6 104-6V14C76 16 66 30 56 42S30 64-6 74Z" fill="{pli}" opacity=".8"/>{dessin}</g></svg>"#,
+        hex(palette.nuit)
+    )
 }
 
 /// Pastille de couleur, avec un anneau si elle est choisie.

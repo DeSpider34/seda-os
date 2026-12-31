@@ -37,6 +37,7 @@ Puis `systemctl --user restart seda-gestes`. La liste des actions est dans `/etc
 | `Super+V` | Presse-papiers : flèches, `Entrée` colle, `Suppr` oublie |
 | `Super+W` | Vue des espaces de travail |
 | `Super+Entrée` ou `Super+T` | Terminal |
+| `Super+²` | Rideau : le terminal descend du haut de l'écran, puis remonte |
 | `Super+E` ou `Super+F` | Fichiers |
 | `Super+B` | Navigateur |
 | `Super+C` | Éditeur de texte |

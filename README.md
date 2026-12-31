@@ -14,7 +14,7 @@
 
 </div>
 
-> **Version 0.6, expérimentale.** Seda s'essaie sur clé USB, sans toucher au disque, puis s'installe. Sauvegarde tes fichiers avant.
+> **Version 0.7, expérimentale.** Seda s'essaie sur clé USB, sans toucher au disque, puis s'installe. Sauvegarde tes fichiers avant.
 
 ## Pourquoi Seda ?
 
@@ -97,6 +97,16 @@ Vues Galerie et Colonnes, terminal intégré (`F4`), aperçu rapide avec `Espace
 
 ![Aperçu rapide d'un PDF](docs/images/apercu.webp)
 
+### Un terminal, trois styles
+
+| Voile | Fil |
+|:---:|:---:|
+| ![Le terminal Voile](docs/images/terminal-voile.webp) | ![Le terminal Fil](docs/images/terminal-fil.webp) |
+
+**Voile**, par défaut, éclaire la dernière commande et estompe les autres. **Fil** relie tes commandes par un trait, avec un point rouge sur celles qui ratent. Le **Rideau** descend du haut de l'écran avec `Super` + `²`, et garde ta session quand il remonte.
+
+![Le Rideau](docs/images/rideau.webp)
+
 ### Sauvegarde : tes fichiers, à l'abri
 
 Branche un disque, choisis-le, c'est tout. La copie est chiffrée, se fait toute seule, et garde les anciennes versions : un document abîmé hier se rouvre tel qu'il était avant-hier.
@@ -119,7 +129,7 @@ ChatGPT, Notion, l'intranet de ta fac : leur icône, leur fenêtre, et leur plac
 - Écrans externes réglés d'office à leur meilleure fréquence, et fenêtres qui retrouvent leur place
 - Protection des écrans OLED contre le marquage
 - Gestes à trois et quatre doigts sur le pavé tactile, tous modifiables
-- Terminal qui suggère la suite, écrit en vert une commande qui existe et en rouge une faute, et retient tes dossiers
+- Terminal en trois styles, qui suggère la suite, écrit en vert une commande qui existe et en rouge une faute, et retient tes dossiers
 - Empreinte digitale au verrouillage et pour `sudo`, si ton PC a un lecteur
 - Applis en `.deb` et en Flatpak, depuis le magasin ou le terminal
 - Les outils que l'on s'attend à trouver sont déjà là : `ping`, `dig`, `nmap`, `htop`, `git`, `vim`, `7z`, `ffmpeg`, Python, un compilateur et une cinquantaine d'autres
@@ -211,6 +221,7 @@ Le guide pas à pas, avec chaque écran : **[docs/installation.md](docs/installa
 - [x] 0.5.1 : Bulle, Sentinelle, Labo, presse-papiers, outils de base
 - [x] 0.5.2 : Orbe et roue vraiment fluides
 - [x] 0.6 : sauvegarde chiffrée, grille de fenêtres, sites en applis, protection OLED, écrans externes
+- [x] 0.7 : terminal en trois styles, Voile, Fil et Rideau
 - [ ] Ensuite : ISO signées, audit CIS, téléphone relié au PC
 
 Une idée, un bug ? Ouvre un ticket. Pour une faille, suis plutôt [SECURITY.md](SECURITY.md).

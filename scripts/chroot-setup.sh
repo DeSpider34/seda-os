@@ -133,7 +133,7 @@ if [ "$SEDA_DESKTOP" = cosmic ]; then
     done < /seda-build/materiel.txt
     [ "$manque" = 0 ] || exit 1
     for p in /usr/local/lib/seda/cosmic-comp /usr/local/lib/seda/cosmic-greeter /usr/local/lib/seda/cosmic-panel \
-        /usr/local/bin/cosmic-files /usr/local/bin/seda-volets /usr/local/bin/seda-apparence /usr/local/sbin/seda-copies; do
+        /usr/local/bin/cosmic-files /usr/local/bin/cosmic-term /usr/local/bin/seda-volets /usr/local/bin/seda-apparence /usr/local/sbin/seda-copies; do
         if ldd "$p" | grep "not found"; then
             echo "Erreur : bibliothèque absente pour $p" >&2
             exit 1

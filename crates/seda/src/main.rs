@@ -1,6 +1,6 @@
 //! Commande `seda` : informations et apparence, depuis le terminal.
 
-use seda::{Alternance, Couleur, Disposition, Effets, Erreur, Mode, ToucheSuper, Transition};
+use seda::{Alternance, Couleur, Disposition, Effets, Erreur, Mode, StyleTerminal, ToucheSuper, Transition};
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 use std::os::unix::process::CommandExt;
@@ -17,6 +17,7 @@ Usage : seda <commande>
   effets complets|legers      verre dépoli, ou fluidité maximale
   transition <nom>            entre deux bureaux : cube, vague, carrousel, glissement
   alt-tab <nom>               fenêtres : cartes, carrousel, grille, liste
+  terminal <nom>              voile, fil, ou rideau qui descend du haut de l'écran
   oled oui|non                protège l'écran : barre assombrie au repos, Orbe qui bouge
   super fenetres|recherche    ce que fait la touche Super, seule
   bulle <lien ou fichier>     ouvre dans un espace jetable (seda bulle --aide)
@@ -60,6 +61,7 @@ fn executer(args: &[&str]) -> Result<Resultat, Erreur> {
         ["couleur", v] => regler(Couleur::lire(v), seda::choisir_couleur),
         ["transition", v] => regler(Transition::lire(v), seda::choisir_transition),
         ["alt-tab", v] => regler(Alternance::lire(v), seda::choisir_alternance),
+        ["terminal", v] => regler(StyleTerminal::lire(v), seda::choisir_terminal),
         ["super", v] => regler(ToucheSuper::lire(v), seda::choisir_touche_super),
         ["oled", v @ ("oui" | "non")] => seda::oled::proteger(*v == "oui").map(|()| Resultat::Fait),
         ["retablir"] => seda::retablir().map(|()| Resultat::Fait),
@@ -68,7 +70,7 @@ fn executer(args: &[&str]) -> Result<Resultat, Erreur> {
         ["etat"] => {
             let e = seda::etat();
             Ok(Resultat::Texte(format!(
-                "mode {}\ndisposition {}\neffets {}\ncouleur {}\ntransition {}\nalt-tab {}\nsuper {}\n",
+                "mode {}\ndisposition {}\neffets {}\ncouleur {}\ntransition {}\nalt-tab {}\nsuper {}\nterminal {}\n",
                 e.mode.texte(),
                 e.disposition.map_or("personnalisée", Disposition::texte),
                 e.effets.map_or("inconnus", Effets::texte),
@@ -76,6 +78,7 @@ fn executer(args: &[&str]) -> Result<Resultat, Erreur> {
                 e.transition.texte(),
                 e.alternance.texte(),
                 e.touche_super.texte(),
+                e.terminal.texte(),
             )))
         }
         ["version" | "--version"] => {

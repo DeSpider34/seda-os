@@ -8,7 +8,7 @@ Il faut un Linux de la famille Ubuntu ou Debian (Zorin convient), 40 Go libres e
 
 ```sh
 sudo make deps   # une seule fois
-make iso         # crée out/seda-os-0.6-amd64.iso
+make iso         # crée out/seda-os-0.7-amd64.iso
 make vm          # l'essaie dans une machine virtuelle
 ```
 
@@ -58,7 +58,7 @@ La clé privée ne doit jamais aller sur GitHub : qui la possède peut installer
 | Les sites proposés, et l'allure de leur fenêtre | `crates/seda/src/sites.rs`, `rootfs/usr/share/seda/site/` |
 | Les outils et cibles du Labo | `crates/seda/src/labo.rs` |
 | Les pilotes et firmwares | `config/packages/materiel.list`, contrôlés par `config/materiel.txt` |
-| Le terminal | `rootfs/etc/seda/zshrc` |
+| Le shell du terminal | `rootfs/etc/seda/zshrc` |
 | Les huit couleurs | `branding/couleurs.py`, puis `soie.py` et `icones.py` |
 | Le logo, les icônes, les fonds | `branding/generate.py`, `icones.py`, `soie.py` |
 | La barre et le dock | `rootfs/usr/local/share/cosmic/` |
@@ -120,10 +120,11 @@ Un thème retouché à la main n'est pas touché.
 
 - **cosmic-comp** : transitions Cube, Vague de soie et Carrousel, vue de toutes les fenêtres, Alt+Tab visuel, touche Super maintenue pour la roue, réglage des écrans externes (`src/backend/kms/seda_ecrans.rs`), place des fenêtres par écran (`seda_places.rs`), grille (`seda_grille.rs`), protection OLED (`seda_oled.rs`). S'il plante trois fois en une minute, le système revient seul à l'original.
 - **cosmic-files** : vues Galerie et Colonnes, barre unique, barre latérale en icônes, terminal intégré, aperçu rapide avec Espace. Les opérations sur les fichiers restent celles de COSMIC.
+- **cosmic-term** : styles Voile, Fil et Rideau (`src/seda.rs` pour les commandes et le fil, `src/seda_vue.rs` pour le reste). Le shell signale chaque commande par un lien invisible dans la grille et par le titre de la fenêtre : le terminal ne lit que les lignes affichées, même après 100 000 lignes de sortie.
 - **cosmic-greeter** : écrans de connexion et de verrouillage Seda. La vérification du mot de passe reste celle de COSMIC. L'empreinte digitale s'y ajoute au verrouillage.
 - **cosmic-panel** : la touche Alt Gr marche dans les fenêtres de la barre, par exemple pour un mot de passe Wi-Fi.
 
-Pour passer à une nouvelle version : cloner les quatre dépôts à la version voulue, y appliquer les patchs, corriger, puis `scripts/refaire-patchs.sh <dossier>`.
+Pour passer à une nouvelle version : cloner les cinq dépôts à la version voulue, y appliquer les patchs, corriger, puis `scripts/refaire-patchs.sh <dossier>`.
 
 Gestes et raccourcis : voir [raccourcis.md](raccourcis.md). Sécurité : voir [SECURITY.md](../SECURITY.md).
 

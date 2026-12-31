@@ -1,5 +1,21 @@
 # Nouveautés
 
+## 0.7
+
+Un terminal à ton goût, en trois styles. Le choix est dans Apparence Seda, et les fenêtres ouvertes changent aussitôt.
+
+### Nouveau
+- **Voile**, le style par défaut : presque rien autour du texte. Le dossier, la branche Git et le résultat passent dans une capsule en bas. Les anciennes commandes s'estompent, sauf la ligne de celles qui ont raté.
+- **Fil** : un fil de soie relie tes commandes. Point plein si tout va bien, anneau rouge en cas d'erreur, durée à droite.
+- **Rideau** : le terminal descend du haut de l'écran, avec tes dernières commandes, le processeur et la mémoire. `Super` + `²` le fait descendre et remonter dans tous les styles, et ce qui tourne dedans continue.
+- **L'effet de verre** vaut pour les trois, comme les huit couleurs.
+
+### Corrigé
+- **Sécurité** : les failles publiées dans zbus, zvariant et serde_json sont corrigées dans le terminal.
+
+### Bon à savoir
+- L'invite habituelle, avec le dossier et la branche, reste en place en SSH, dans tmux et dans les autres terminaux.
+
 ## 0.6
 
 Tes fichiers à l'abri, tes fenêtres bien rangées, et des écrans externes sans histoire.
