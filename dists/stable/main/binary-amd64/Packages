@@ -1,0 +1,128 @@
+Package: seda-bureau
+Version: 0.6
+Architecture: amd64
+Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
+Installed-Size: 69304
+Depends: seda-theme, btrfs-progs, grub2-common, libinput10, libudev1, polkitd, pkexec, zsh, ufw,
+ network-manager, flatpak, packagekit, fprintd, libpam-fprintd, wireplumber,
+ udisks2, bubblewrap, nftables, passt, uidmap, util-linux (>= 2.41), restic, fuse3
+Recommends: seda-cosmic, podman, distrobox,
+ iputils-ping, iputils-tracepath, traceroute, mtr-tiny, bind9-dnsutils, whois, wget, rsync,
+ openssh-client, netcat-openbsd, socat, tcpdump, nmap, iperf3, net-tools, ethtool, iw, htop,
+ btop, lsof, strace, psmisc, lshw, dmidecode, smartmontools, inxi, tree, ncdu, ripgrep, fd-find,
+ jq, xxd, bc, dos2unix, libimage-exiftool-perl, 7zip, unrar, xz-utils, bzip2, lz4, vim, tmux,
+ wl-clipboard, xdg-utils, libnotify-bin, fonts-crosextra-carlito,
+ fonts-crosextra-caladea, fonts-liberation, fonts-liberation-sans-narrow, fonts-comic-neue,
+ fonts-dejavu-core, fonts-dejavu-extra, manpages-fr, manpages-dev, build-essential, gdb,
+ python3-pip, python3-venv, pipx, ffmpeg, imagemagick, command-not-found, aardvark-dns
+Filename: pool/seda-bureau_0.6_amd64.deb
+Size: 21111576
+MD5sum: 91c5764009cb20df02bd2494d7e156ee
+SHA1: 46140531fc321ae4b1ed914ade155b0b9abf84fa
+SHA256: 6a6db02bf0331876e52f3db231f23fcbb65c9456f577af7aa968ae95fbdc414b
+Section: x11
+Priority: optional
+Homepage: https://github.com/DeSpider34/seda-os
+Description: Réglages et outils de Seda OS
+ Lanceur, centre de contrôle, sécurité, apparence, gestes, mises à jour, copies, Bulle,
+ Sentinelle, Labo, Sauvegarde et Sites en applis.
+
+Package: seda-bureau
+Version: 0.7
+Architecture: amd64
+Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
+Installed-Size: 69356
+Depends: seda-theme, btrfs-progs, grub2-common, libinput10, libudev1, polkitd, pkexec, zsh, ufw,
+ network-manager, flatpak, packagekit, fprintd, libpam-fprintd, wireplumber,
+ udisks2, bubblewrap, nftables, passt, uidmap, util-linux (>= 2.41), restic, fuse3
+Recommends: seda-cosmic, podman, distrobox,
+ iputils-ping, iputils-tracepath, traceroute, mtr-tiny, bind9-dnsutils, whois, wget, rsync,
+ openssh-client, netcat-openbsd, socat, tcpdump, nmap, iperf3, net-tools, ethtool, iw, htop,
+ btop, lsof, strace, psmisc, lshw, dmidecode, smartmontools, inxi, tree, ncdu, ripgrep, fd-find,
+ jq, xxd, bc, dos2unix, libimage-exiftool-perl, 7zip, unrar, xz-utils, bzip2, lz4, vim, tmux,
+ wl-clipboard, xdg-utils, libnotify-bin, fonts-crosextra-carlito,
+ fonts-crosextra-caladea, fonts-liberation, fonts-liberation-sans-narrow, fonts-comic-neue,
+ fonts-dejavu-core, fonts-dejavu-extra, manpages-fr, manpages-dev, build-essential, gdb,
+ python3-pip, python3-venv, pipx, ffmpeg, imagemagick, command-not-found, aardvark-dns
+Filename: pool/seda-bureau_0.7_amd64.deb
+Size: 21125646
+MD5sum: 45d11772123065f54eed3fdefa05fada
+SHA1: eaa0a957604181cd79313e50ed77276f50aba8bf
+SHA256: fa662cfa0e763a5a7d91ce8d629e2fd99ed1e2adf2e4ad91669e7161c89f8785
+Section: x11
+Priority: optional
+Homepage: https://github.com/DeSpider34/seda-os
+Description: Réglages et outils de Seda OS
+ Lanceur, centre de contrôle, sécurité, apparence, gestes, mises à jour, copies, Bulle,
+ Sentinelle, Labo, Sauvegarde et Sites en applis.
+
+Package: seda-cosmic
+Version: 0.6
+Architecture: amd64
+Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
+Installed-Size: 133772
+Depends: cosmic-comp, cosmic-files, cosmic-greeter, cosmic-panel, libseat1, libdisplay-info3, libdav1d7, libpam0g,
+ bubblewrap, poppler-utils, ffmpegthumbnailer
+Filename: pool/seda-cosmic_0.6_amd64.deb
+Size: 44026862
+MD5sum: 9d5d4093a2e9f34b989f536fe725488e
+SHA1: 67c74b1dd788b1bb291e7e16e8bb2a03e6df06da
+SHA256: fcfa4406835cd93ca45d814037b4f7bae77e7f5985ec636d6b38d9299addbbdc
+Section: x11
+Priority: optional
+Homepage: https://github.com/DeSpider34/seda-os
+Description: Programmes COSMIC modifiés par Seda OS
+ Bureau, barre, explorateur et écran de connexion. Les originaux restent installés et
+ prennent le relais si l'un d'eux s'arrête sans cesse.
+
+Package: seda-cosmic
+Version: 0.7
+Architecture: amd64
+Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
+Installed-Size: 177976
+Depends: cosmic-comp, cosmic-files, cosmic-greeter, cosmic-panel, cosmic-term, libseat1, libdisplay-info3, libdav1d7, libpam0g,
+ bubblewrap, poppler-utils, ffmpegthumbnailer
+Filename: pool/seda-cosmic_0.7_amd64.deb
+Size: 58341242
+MD5sum: ab275493065fea1590e27b0b740c20d9
+SHA1: 3c559b0efbb06ea028e088dd803464fb9a350a37
+SHA256: 83ad0d2fa8ac2fb7cb531a73f494260a81929f65d14efdc4dcbc06722fc335c7
+Section: x11
+Priority: optional
+Homepage: https://github.com/DeSpider34/seda-os
+Description: Programmes COSMIC modifiés par Seda OS
+ Bureau, barre, explorateur, terminal et écran de connexion. Les originaux restent installés et
+ prennent le relais si l'un d'eux s'arrête sans cesse.
+
+Package: seda-theme
+Version: 0.6
+Architecture: all
+Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
+Installed-Size: 12364
+Depends: plymouth, plymouth-label
+Filename: pool/seda-theme_0.6_all.deb
+Size: 10328412
+MD5sum: d7fd5c0bde7c41ef08196e360675615a
+SHA1: c9fba597b5a9a537993854ba9e0179b8f1071f93
+SHA256: fc24bcecbf4dafebe712a18caf417d76ee97e1c2e8fcdc2da967c861d0ea35f5
+Section: x11
+Priority: optional
+Homepage: https://github.com/DeSpider34/seda-os
+Description: Fonds, icônes, police et écran de démarrage de Seda OS
+
+Package: seda-theme
+Version: 0.7
+Architecture: all
+Maintainer: DeSpider <DeSpider34@users.noreply.github.com>
+Installed-Size: 12364
+Depends: plymouth, plymouth-label
+Filename: pool/seda-theme_0.7_all.deb
+Size: 10328412
+MD5sum: 187c1e73a05596525f02937b6e460173
+SHA1: 864f03abb37f291065b2545d0937098c4e1b64ba
+SHA256: 8f5c8d2e8f23442170aff80c1a4f13ab1491e3593dd94489c54bdc1b1447033a
+Section: x11
+Priority: optional
+Homepage: https://github.com/DeSpider34/seda-os
+Description: Fonds, icônes, police et écran de démarrage de Seda OS
+

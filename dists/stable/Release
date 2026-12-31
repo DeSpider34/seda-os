@@ -1,0 +1,23 @@
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Thu, 31 Dec 2026 14:28:03 +0000
+Label: Seda OS
+Origin: Seda OS
+Suite: stable
+MD5Sum:
+ 78459171d5e77dcd38870efe85498299             1448 Release
+ f66cad995b9f288fa9c2d937c5d105d4             5931 main/binary-amd64/Packages
+ a06a26961bfcadbb5820dc0b3a2e4395             1906 main/binary-amd64/Packages.gz
+SHA1:
+ 01434a2c5ee3e37ac7130f3726f41fabe12159c6             1448 Release
+ db5b41b76e65cfa1a90540ed3620c8868864b753             5931 main/binary-amd64/Packages
+ 95a81cbe6c2e1b6bf81667ab6a3f87ca1c35a653             1906 main/binary-amd64/Packages.gz
+SHA256:
+ a80e8ba373c3929994fc9e8957c106751b820750232d18eaa1ff6c0cb6a1b39a             1448 Release
+ a18f8ed5567620b2403992acd202e6456bec1b4306ca4b559d6a877b2ea1956b             5931 main/binary-amd64/Packages
+ 2c54ece30243d88c1988f25e7d637c9293c7ddf05ce6a90a334012ff26cbe578             1906 main/binary-amd64/Packages.gz
+SHA512:
+ 1557b6c8a8db370228304738aa772d205cfbd1f67a46b6ef1fce22b0504d20b3be6cacac0a277ca11bb12dae5aff4bcd84aeac9b659a109558c2ec878967816c             1448 Release
+ 33d4302bd00df3d103e1caae95544a94d1384c111eae0e3779a0382ebafaf697a5dd9ca2d0d58c475ef18b00697e17cb1214d6c926e482627fc24da40fda0b3e             5931 main/binary-amd64/Packages
+ b022e72706e7f0cf1bf516e7e1435230d7f3b80f504b7234f1c609b63bb612cbf2a190a254738745feaa55457d8adce81516e0984425b5626b4ba2be9d1b4222             1906 main/binary-amd64/Packages.gz
